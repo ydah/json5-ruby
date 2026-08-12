@@ -6,9 +6,7 @@ require "digest"
 require "etc"
 require "open3"
 require "optparse"
-require "objspace"
 require "rbconfig"
-require "set"
 
 options = {
   iterations: 5,
@@ -40,72 +38,34 @@ if options[:source_revision]
   abort "source revision must be a full Git SHA" unless options.fetch(:source_revision).match?(/\A[0-9a-f]{40}\z/)
 end
 source_root = File.expand_path("..", options.fetch(:library_path))
+expected_library_path = File.join(source_root, "lib")
+abort "library path must be the checkout lib directory" unless
+  File.realpath(options.fetch(:library_path)) == File.realpath(expected_library_path)
 revision, revision_status = Open3.capture2("git", "-C", source_root, "rev-parse", "HEAD")
 abort "source revision is unavailable" unless revision_status.success?
 actual_revision = revision.strip
 options[:source_revision] ||= actual_revision
 abort "source revision does not match the measured library" unless options.fetch(:source_revision) == actual_revision
+status_output, status_error, clean_status = Open3.capture3(
+  "git", "-C", source_root, "status", "--porcelain=v1", "--untracked-files=all"
+)
+abort "cannot inspect measured checkout: #{status_error}" unless clean_status.success?
+abort "measured checkout has uncommitted files" unless status_output.empty?
+tracked_output, tracked_status = Open3.capture2("git", "-C", source_root, "ls-files", "-z")
+abort "cannot enumerate measured checkout" unless tracked_status.success?
+tracked_files = tracked_output.split("\0").to_h { |path| [File.expand_path(path, source_root), true] }
+git_metadata = File.join(source_root, ".git")
+actual_files = Dir.glob(File.join(source_root, "**/*"), File::FNM_DOTMATCH).select do |path|
+  next false if path == git_metadata || path.start_with?("#{git_metadata}#{File::SEPARATOR}")
+
+  File.file?(path) || File.symlink?(path)
+end
+abort "measured checkout contains untracked, ignored, or symlinked files" unless
+  actual_files.all? { |path| tracked_files.key?(File.expand_path(path)) && !File.symlink?(path) }
 
 clock_gettime = Process.method(:clock_gettime)
 monotonic_clock = Process::CLOCK_MONOTONIC
-gc_stat = GC.method(:stat)
 sha256 = Digest::SHA256.method(:hexdigest)
-marshal_dump = Marshal.method(:dump)
-memsize_of = ObjectSpace.method(:memsize_of)
-reachable_objects = ObjectSpace.method(:reachable_objects_from)
-deep_memsize = lambda do |root_object|
-  seen = Set.new
-  queue = [root_object]
-  total = 0
-  until queue.empty?
-    object = queue.pop
-    next if seen.include?(object.object_id) || object.is_a?(Class) || object.is_a?(Module)
-
-    seen << object.object_id
-    total += memsize_of.call(object)
-    reachable = reachable_objects.call(object)
-    queue.concat(reachable) if reachable
-  end
-  total
-end
-$LOAD_PATH.unshift(options.fetch(:library_path))
-require "json5"
-
-operation = case options.fetch(:mode)
-when "value"
-  ->(source) { JSON5.parse(source, limits: JSON5::Limits.unbounded, diagnostics: :ignore) }
-when "document"
-  ->(source) { JSON5.parse_document(source, limits: JSON5::Limits.unbounded, diagnostics: :ignore) }
-when "lexer"
-  lambda do |source|
-    input = JSON5::Input.new(source, limits: JSON5::Limits.unbounded)
-    lexer = JSON5::Lexer.new(input, limits: JSON5::Limits.unbounded, diagnostics: :ignore)
-    kinds = []
-    loop do
-      token = lexer.next_token
-      kinds << token.kind
-      break if token.kind == :EOF
-    end
-    kinds
-  end
-when "error"
-  lambda do |source|
-    begin
-      JSON5.parse(source, limits: JSON5::Limits.unbounded, diagnostics: :ignore)
-    rescue JSON5::Error => error
-      [error.class.name, error.code, error.byte_offset, error.end_byte_offset]
-    else
-      abort "error benchmark source was accepted"
-    end
-  end
-when "stdlib_json"
-  ->(source) { JSON.parse(source) }
-end
-measure = lambda do |source|
-  value = nil
-  options.fetch(:batch).times { value = operation.call(source) }
-  value
-end
 
 cpu_model = if File.readable?("/proc/cpuinfo")
               File.foreach("/proc/cpuinfo").find { |line| line.start_with?("model name", "Hardware") }
@@ -117,20 +77,50 @@ cpu_model = RbConfig::CONFIG.fetch("host_cpu") if cpu_model.nil? || cpu_model.em
 
 source = File.binread(options[:fixture]).force_encoding(Encoding::UTF_8)
 abort "benchmark fixture must not be empty" if source.empty?
-options[:warmup].times { measure.call(source) }
 samples = []
 allocations = []
 checksums = []
 retained_result_bytes = nil
-options[:iterations].times do
-  before = gc_stat.call(:total_allocated_objects)
-  started = clock_gettime.call(monotonic_clock)
-  value = measure.call(source)
-  elapsed = clock_gettime.call(monotonic_clock) - started
-  samples << elapsed
-  allocations << gc_stat.call(:total_allocated_objects) - before
-  checksums << sha256.call(marshal_dump.call(value))
-  retained_result_bytes ||= deep_memsize.call(value)
+worker = File.join(__dir__, "worker.rb")
+worker_command = [
+  RbConfig.ruby, worker,
+  "--library-path=#{options.fetch(:library_path)}",
+  "--fixture=#{options.fetch(:fixture)}",
+  "--mode=#{options.fetch(:mode)}",
+  "--batch=#{options.fetch(:batch)}"
+]
+Open3.popen3(*worker_command) do |stdin, stdout, stderr, wait_thread|
+  ready_line = stdout.gets
+  abort "benchmark worker did not start: #{stderr.read}" unless ready_line
+  ready = JSON.parse(ready_line)
+  abort "benchmark worker protocol mismatch" unless ready == { "status" => "ready" }
+
+  (options.fetch(:warmup) + options.fetch(:iterations)).times do |index|
+    started = clock_gettime.call(monotonic_clock)
+    stdin.puts("measure")
+    stdin.flush
+    completion_line = stdout.gets
+    elapsed = clock_gettime.call(monotonic_clock) - started
+    abort "benchmark worker protocol mismatch" unless completion_line == "done\n"
+    response_line = stdout.gets
+    abort "benchmark worker stopped early: #{stderr.read}" unless response_line
+    response = JSON.parse(response_line)
+    next if index < options.fetch(:warmup)
+
+    allocation = response.fetch("allocated_objects")
+    retained = response.fetch("retained_result_bytes")
+    checksum = response.fetch("checksum")
+    abort "benchmark worker returned invalid allocations" unless allocation.is_a?(Integer) && allocation >= 0
+    abort "benchmark worker returned invalid retained size" unless retained.is_a?(Integer) && retained >= 0
+    abort "benchmark worker returned invalid checksum" unless checksum.match?(/\A[0-9a-f]{64}\z/)
+    samples << elapsed
+    allocations << allocation
+    checksums << checksum
+    retained_result_bytes ||= retained
+  end
+  stdin.close
+  worker_status = wait_thread.value
+  abort "benchmark worker failed: #{stderr.read}" unless worker_status.success?
 end
 abort "parser result changed between benchmark iterations" unless checksums.uniq.length == 1
 

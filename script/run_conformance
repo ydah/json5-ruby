@@ -34,6 +34,12 @@ expected_descriptions = fixtures.map do |fixture|
     "#{fixture.fetch('id')}: #{fixture.fetch('description')}"
 end
 expected_descriptions.concat(evidence.map { |entry| entry.fetch("description") })
+expected_files = fixtures.to_h do |fixture|
+  description = "JSON5 1.0.0 specification-derived conformance fixtures " \
+    "#{fixture.fetch('id')}: #{fixture.fetch('description')}"
+  [description, "spec/conformance_spec.rb"]
+end
+evidence.each { |entry| expected_files[entry.fetch("description")] = entry.fetch("source_file") }
 duplicates = expected_descriptions.tally.select { |_description, count| count > 1 }.keys
 abort "duplicate conformance example descriptions: #{duplicates.join(', ')}" unless duplicates.empty?
 
@@ -51,7 +57,18 @@ Dir.mktmpdir("json5-conformance-run-") do |directory|
   counts = descriptions.tally
   missing = expected_descriptions.reject { |description| counts.fetch(description, 0) == 1 }
   abort "conformance examples did not execute exactly once: #{missing.join(', ')}" unless missing.empty?
+  examples.each do |example|
+    description = example.fetch("full_description")
+    next unless expected_files.key?(description)
+    abort "conformance example did not pass: #{description}" unless example.fetch("status") == "passed"
+    actual_file = File.expand_path(example.fetch("file_path"), root)
+    expected_file = File.expand_path(expected_files.fetch(description), root)
+    abort "conformance example source mismatch: #{description}" unless actual_file == expected_file
+  end
   abort "conformance result contains failures" unless result.dig("summary", "failure_count") == 0
+  abort "conformance result contains pending examples" unless result.dig("summary", "pending_count") == 0
+  abort "conformance result contains errors outside examples" unless
+    result.dig("summary", "errors_outside_of_examples_count").to_i == 0
 
   puts "conformance execution evidence: #{expected_descriptions.length} required examples passed"
 end

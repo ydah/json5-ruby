@@ -8,8 +8,11 @@ end
 
 forbidden = {
   /\b(?:eval|instance_eval|class_eval|module_eval)\b/ => "dynamic evaluation",
+  /\bRegexp\b/ => "regular expression",
+  /(?:^|[=(:,\[])\s*\/(?:\\.|[^\/\n])+\/[a-z]*/ => "regular expression literal",
   /\bStringScanner\b/ => "StringScanner",
-  /\b(?:intern|to_sym)\b/ => "symbol conversion"
+  /\b(?:intern|to_sym)\b/ => "symbol conversion",
+  /:\s*["'][^"']*#\{/ => "dynamic symbol literal"
 }.freeze
 allowed_symbol_conversions = {
   "lib/json5/diagnostic.rb" => ["@severity = severity.to_sym"],
@@ -23,7 +26,7 @@ violations = paths.flat_map do |path|
     match = forbidden.find { |pattern, _label| line.match?(pattern) }
     next unless match
     allowed = match.last == "symbol conversion" &&
-      allowed_symbol_conversions.fetch(relative_path, []).any? { |source| line.include?(source) }
+      allowed_symbol_conversions.fetch(relative_path, []).include?(line.strip)
     "#{relative_path}:#{index + 1}: #{match.last}" unless allowed
   end
 end

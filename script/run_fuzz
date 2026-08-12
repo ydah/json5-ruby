@@ -25,9 +25,14 @@ Dir.mktmpdir("json5-fuzz-run-") do |directory|
   abort "fuzz result is missing" unless File.file?(result_path)
 
   result = JSON.parse(File.read(result_path))
-  descriptions = result.fetch("examples").map { |example| example.fetch("full_description") }
+  examples = result.fetch("examples")
+  descriptions = examples.map { |example| example.fetch("full_description") }
   abort "fuzz example set is incomplete" unless descriptions.tally == expected.tally
+  abort "fuzz result contains non-passing examples" unless examples.all? { |example| example.fetch("status") == "passed" }
   abort "fuzz result contains failures" unless result.dig("summary", "failure_count") == 0
+  abort "fuzz result contains pending examples" unless result.dig("summary", "pending_count") == 0
+  abort "fuzz result contains errors outside examples" unless
+    result.dig("summary", "errors_outside_of_examples_count").to_i == 0
 
   puts "fuzz execution evidence: #{expected.length} required examples passed"
 end

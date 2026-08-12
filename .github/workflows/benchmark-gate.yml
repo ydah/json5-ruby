@@ -22,12 +22,15 @@ jobs:
     timeout-minutes: 60
     env:
       JSON5_BENCHMARK_PROFILE: stable-ephemeral-self-hosted
+      MALLOC_CONF: ''
+      RUBYOPT: ''
       CANDIDATE_SHA: ${{ inputs.candidate_sha }}
     steps:
       - name: Validate immutable revisions
         shell: bash
         run: |
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CANDIDATE_SHA" == "$GITHUB_SHA" ]]
       - name: Check out trusted harness
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -69,9 +72,46 @@ jobs:
           --base-revision=${{ steps.baseline.outputs.sha }}
           --candidate-revision=${{ env.CANDIDATE_SHA }}
           --output=${{ runner.temp }}/benchmark-gate
+      - name: Create immutable evidence archive
+        if: always()
+        shell: bash
+        run: >-
+          tar -C "${{ runner.temp }}" -czf
+          "${{ runner.temp }}/benchmark-evidence-${CANDIDATE_SHA}.tar.gz"
+          benchmark-gate
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: benchmark-regression-results
-          path: ${{ runner.temp }}/benchmark-gate/*.json
+          name: benchmark-release-evidence
+          path: ${{ runner.temp }}/benchmark-evidence-${{ env.CANDIDATE_SHA }}.tar.gz
           if-no-files-found: error
+
+  attest:
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: benchmark-release-evidence
+          path: ${{ runner.temp }}/benchmark-release-evidence
+      - name: Revalidate archived evidence on a trusted runner
+        shell: bash
+        run: |
+          mkdir "${{ runner.temp }}/verified-benchmark-evidence"
+          tar -C "${{ runner.temp }}/verified-benchmark-evidence" -xzf \
+            "${{ runner.temp }}/benchmark-release-evidence/benchmark-evidence-${{ inputs.candidate_sha }}.tar.gz"
+          ruby script/check_benchmark_evidence \
+            "${{ runner.temp }}/verified-benchmark-evidence/benchmark-gate/evidence.json"
+      - name: Attest the verified evidence archive
+        uses: actions/attest@a1948c3f048ba23858d222213b7c278aabede763 # v4.1.1
+        with:
+          subject-path: ${{ runner.temp }}/benchmark-release-evidence/benchmark-evidence-${{ inputs.candidate_sha }}.tar.gz

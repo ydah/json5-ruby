@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "open3"
 require "rbconfig"
 require "rubygems/package"
 require "tmpdir"
@@ -10,6 +11,11 @@ root = File.expand_path("..", __dir__)
 gemspec_path = File.join(root, "json5.gemspec")
 specification = Gem::Specification.load(gemspec_path) || abort("invalid gemspec")
 abort "runtime dependency found" unless specification.runtime_dependencies.empty?
+tracked_output, tracked_status = Open3.capture2("git", "-C", root, "ls-files", "-z")
+abort "cannot enumerate tracked package files" unless tracked_status.success?
+untracked_package_files = specification.files - tracked_output.split("\0")
+abort "gemspec includes files not tracked by Git: #{untracked_package_files.join(', ')}" unless
+  untracked_package_files.empty?
 clean_environment = ENV.keys.grep(/\A(?:BUNDLE|BUNDLER|RUBYOPT|RUBYLIB)/).to_h { |name| [name, nil] }.freeze
 
 required_files = %w[

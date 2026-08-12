@@ -4,6 +4,7 @@ require "set"
 require "digest"
 require "json"
 require "fileutils"
+require "tmpdir"
 require "yaml"
 
 module DeterministicJSON5Fuzz
@@ -356,7 +357,7 @@ module DeterministicJSON5Fuzz
 
   def self.with_failure_artifact(payload)
     yield
-  rescue StandardError => error
+  rescue RSpec::Expectations::ExpectationNotMetError, StandardError => error
     path = ENV["JSON5_FUZZ_FAILURE_PATH"]
     if path && !path.empty?
       FileUtils.mkdir_p(File.dirname(File.expand_path(path)))
@@ -475,5 +476,24 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
   it "binds every generated and mutated source to the corpus digest" do
     expect(DeterministicJSON5Fuzz.corpus_sha256)
       .to eq(DeterministicJSON5Fuzz::CONFIG.fetch("corpus_sha256"))
+
+    Dir.mktmpdir("json5-fuzz-artifact-") do |directory|
+      artifact = File.join(directory, "failure.json")
+      previous = ENV["JSON5_FUZZ_FAILURE_PATH"]
+      begin
+        ENV["JSON5_FUZZ_FAILURE_PATH"] = artifact
+        expect do
+          DeterministicJSON5Fuzz.with_failure_artifact("category" => "expectation-probe") do
+            expect(:actual).to eq(:expected)
+          end
+        end.to raise_error(RSpec::Expectations::ExpectationNotMetError)
+      ensure
+        ENV["JSON5_FUZZ_FAILURE_PATH"] = previous
+      end
+
+      failure = JSON.parse(File.read(artifact))
+      expect(failure.fetch("category")).to eq("expectation-probe")
+      expect(failure.fetch("error_class")).to eq("RSpec::Expectations::ExpectationNotMetError")
+    end
   end
 end

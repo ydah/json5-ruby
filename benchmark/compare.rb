@@ -108,6 +108,18 @@ def load_result(path, label)
   unless result.fetch("median_allocated_objects") == expected_allocation_median
     raise ComparisonError, "#{label}.median_allocated_objects does not match allocated_objects"
   end
+  processed_bytes = result.fetch("processed_bytes_per_sample")
+  expected_derived = {
+    "allocated_objects_per_kib" => expected_allocation_median / (processed_bytes / 1024.0),
+    "megabytes_per_second" => (processed_bytes / 1_000_000.0) / expected_median,
+    "nanoseconds_per_byte" => expected_median * 1_000_000_000.0 / processed_bytes,
+    "documents_per_second" => result.fetch("batch") / expected_median
+  }
+  expected_derived.each do |field, expected|
+    unless result.fetch(field) == expected
+      raise ComparisonError, "#{label}.#{field} does not match its source metrics"
+    end
+  end
 
   result
 rescue SystemCallError => error

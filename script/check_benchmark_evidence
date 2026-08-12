@@ -4,90 +4,142 @@
 require "digest"
 require "json"
 require "open3"
+require "rbconfig"
 require "yaml"
 
 root = File.expand_path("..", __dir__)
 path = ARGV.fetch(0) { abort "usage: script/check_benchmark_evidence EVIDENCE.json" }
 begin
-report = JSON.parse(File.read(path))
-abort "benchmark evidence must be an object" unless report.is_a?(Hash)
-abort "unsupported benchmark evidence schema" unless report.fetch("schema_version") == 1
+  report = JSON.parse(File.read(path))
+  abort "benchmark evidence must be an object" unless report.is_a?(Hash)
+  abort "unsupported benchmark evidence schema" unless report.fetch("schema_version") == 1
 
-revision, stderr, status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
-abort "cannot resolve release revision: #{stderr}" unless status.success?
-revision = revision.strip
-baseline = File.read(File.join(root, "benchmark/baseline.commit")).strip
-sha_pattern = /\A[0-9a-f]{40}\z/
-abort "invalid fixed benchmark baseline" unless baseline.match?(sha_pattern)
-abort "benchmark gate did not pass" unless report.fetch("status") == "pass"
-abort "benchmark evidence base is not the fixed baseline" unless report.dig("source_revisions", "before") == baseline
-abort "benchmark evidence is for a different revision" unless report.dig("source_revisions", "after") == revision
-abort "benchmark harness is not the release revision" unless report.fetch("harness_revision") == revision
-abort "benchmark evidence contains violations" unless report.fetch("violations") == []
-
-manifest_path = File.join(root, "benchmark/fixtures.yml")
-manifest_source = File.binread(manifest_path)
-abort "benchmark fixture manifest changed after measurement" unless
-  report.fetch("fixture_manifest_sha256") == Digest::SHA256.hexdigest(manifest_source)
-manifest = YAML.safe_load(manifest_source, permitted_classes: [], permitted_symbols: [], aliases: false)
-thresholds = report.fetch("thresholds_percent")
-abort "benchmark runtime threshold is not 5%" unless thresholds.fetch("runtime") == 5.0
-abort "benchmark allocation threshold is not 5%" unless thresholds.fetch("allocations") == 5.0
-
-expected_comparisons = manifest.fetch("cases").flat_map do |fixture_case|
-  fixture_case.fetch("modes").map { |mode| [fixture_case.fetch("id"), mode] }
-end.sort
-comparisons = report.fetch("comparisons")
-abort "benchmark comparisons are missing" unless comparisons.is_a?(Array)
-actual_comparisons = comparisons.map { |comparison| [comparison.fetch("id"), comparison.fetch("mode")] }.sort
-abort "benchmark comparison coverage does not match the manifest" unless actual_comparisons == expected_comparisons
-comparisons.each do |comparison|
-  fixture_case = manifest.fetch("cases").find { |entry| entry.fetch("id") == comparison.fetch("id") }
-  metadata = comparison.fetch("metadata")
-  fixture_path = File.join(root, "benchmark/fixtures", fixture_case.fetch("file"))
-  abort "benchmark fixture checksum is invalid" unless
-    metadata.fetch("fixture_sha256") == Digest::SHA256.file(fixture_path).hexdigest
-  abort "benchmark fixture metadata is invalid" unless metadata.fetch("fixture") == File.basename(fixture_path)
-  abort "benchmark mode metadata is invalid" unless metadata.fetch("mode") == comparison.fetch("mode")
-  abort "benchmark batch metadata is invalid" unless metadata.fetch("batch") == fixture_case.fetch("batch", 1)
-  rounds = comparison.fetch("rounds")
-  abort "benchmark confirmation round count is invalid" unless [1, 3].include?(rounds)
-  abort "benchmark iteration metadata is invalid" unless
-    metadata.fetch("iterations") == fixture_case.fetch("iterations") * rounds
-  abort "benchmark warmup metadata is invalid" unless metadata.fetch("warmup") == fixture_case.fetch("warmup")
-  gated = comparison.fetch("mode") != "stdlib_json"
-  abort "benchmark comparison gate classification is invalid" unless comparison.fetch("gated") == gated
-  expected_status = gated ? "pass" : "report"
-  abort "benchmark comparison did not pass" unless comparison.fetch("status") == expected_status
-  abort "benchmark comparison contains violations" unless comparison.fetch("violations") == []
-  abort "benchmark comparison metrics are missing" unless comparison.fetch("metrics").is_a?(Hash)
-end
-
-linearity_manifest = manifest.fetch("linearity")
-expected_linearity = linearity_manifest.fetch("cases").map { |entry| [entry.fetch("id"), entry.fetch("mode")] }.sort
-linearity = report.fetch("linearity")
-abort "linearity evidence is missing" unless linearity.is_a?(Array)
-actual_linearity = linearity.map { |entry| [entry.fetch("id"), entry.fetch("mode")] }.sort
-abort "linearity coverage does not match the manifest" unless actual_linearity == expected_linearity
-linearity.each do |entry|
-  fixture_case = linearity_manifest.fetch("cases").find { |candidate| candidate.fetch("id") == entry.fetch("id") }
-  growth = entry.fetch("growth_4x")
-  maximum = entry.fetch("max_growth_4x")
-  abort "linearity result is invalid" unless growth.is_a?(Numeric) && growth.finite? && growth >= 0
-  abort "linearity threshold does not match the manifest" unless maximum == linearity_manifest.fetch("max_growth_4x")
-  abort "linearity gate did not pass" unless entry.fetch("status") == "pass" && growth <= maximum
-  sizes = entry.fetch("bytes")
-  timings = entry.fetch("median_seconds")
-  abort "linearity result must contain 1x, 2x, and 4x measurements" unless sizes.length == 3 && timings.length == 3
-  expected_sizes = fixture_case.fetch("files").map do |name|
-    File.size(File.join(root, "benchmark/fixtures", name))
+  evidence_root = File.dirname(File.expand_path(path))
+  comparator = File.join(root, "benchmark/compare.rb")
+  compare_raw = lambda do |before_path, after_path, gated|
+    command = [RbConfig.ruby, comparator]
+    command.concat(["--max-regression=5", "--max-allocation-regression=5"]) if gated
+    command.concat([before_path, after_path])
+    stdout, stderr, comparison_status = Open3.capture3(*command)
+    comparison = JSON.parse(stdout)
+    abort "raw benchmark comparison is invalid: #{stderr}" if comparison.fetch("status") == "invalid"
+    [comparison, comparison_status]
   end
-  abort "linearity input sizes are invalid" unless sizes == expected_sizes
-  abort "linearity timings are invalid" unless
-    timings.all? { |timing| timing.is_a?(Numeric) && timing.finite? && timing.positive? }
-end
+  verify_stable_environment = lambda do |result|
+    abort "benchmark evidence was not produced by the stable runner profile" unless
+      result.dig("environment", "json5_benchmark_profile") == "stable-ephemeral-self-hosted"
+    abort "benchmark evidence must use Ruby 4.0" unless
+      result.fetch("ruby").start_with?("ruby 4.0.") && result.fetch("engine") == "4.0.0"
+    abort "benchmark evidence must use Linux" unless result.fetch("host_os").include?("linux")
+    abort "benchmark evidence must disable YJIT" unless result.fetch("yjit") == false
+    abort "benchmark evidence must use the fixed Ruby environment" unless
+      result.dig("environment", "rubyopt") == "" && result.dig("environment", "malloc_conf") == ""
+  end
 
-puts "benchmark release evidence: verified"
+  revision, stderr, status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
+  abort "cannot resolve release revision: #{stderr}" unless status.success?
+  revision = revision.strip
+  baseline = File.read(File.join(root, "benchmark/baseline.commit")).strip
+  sha_pattern = /\A[0-9a-f]{40}\z/
+  abort "invalid fixed benchmark baseline" unless baseline.match?(sha_pattern)
+  abort "benchmark gate did not pass" unless report.fetch("status") == "pass"
+  abort "benchmark evidence base is not the fixed baseline" unless report.dig("source_revisions", "before") == baseline
+  abort "benchmark evidence is for a different revision" unless report.dig("source_revisions", "after") == revision
+  abort "benchmark harness is not the release revision" unless report.fetch("harness_revision") == revision
+  abort "benchmark evidence contains violations" unless report.fetch("violations") == []
+
+  manifest_path = File.join(root, "benchmark/fixtures.yml")
+  manifest_source = File.binread(manifest_path)
+  abort "benchmark fixture manifest changed after measurement" unless
+    report.fetch("fixture_manifest_sha256") == Digest::SHA256.hexdigest(manifest_source)
+  manifest = YAML.safe_load(manifest_source, permitted_classes: [], permitted_symbols: [], aliases: false)
+  thresholds = report.fetch("thresholds_percent")
+  abort "benchmark runtime threshold is not 5%" unless thresholds.fetch("runtime") == 5.0
+  abort "benchmark allocation threshold is not 5%" unless thresholds.fetch("allocations") == 5.0
+
+  expected_comparisons = manifest.fetch("cases").flat_map do |fixture_case|
+    fixture_case.fetch("modes").map { |mode| [fixture_case.fetch("id"), mode] }
+  end.sort
+  comparisons = report.fetch("comparisons")
+  abort "benchmark comparisons are missing" unless comparisons.is_a?(Array)
+  actual_comparisons = comparisons.map { |comparison| [comparison.fetch("id"), comparison.fetch("mode")] }.sort
+  abort "benchmark comparison coverage does not match the manifest" unless actual_comparisons == expected_comparisons
+  comparisons.each do |comparison|
+    fixture_case = manifest.fetch("cases").find { |entry| entry.fetch("id") == comparison.fetch("id") }
+    metadata = comparison.fetch("metadata")
+    fixture_path = File.join(root, "benchmark/fixtures", fixture_case.fetch("file"))
+    abort "benchmark fixture checksum is invalid" unless
+      metadata.fetch("fixture_sha256") == Digest::SHA256.file(fixture_path).hexdigest
+    abort "benchmark fixture metadata is invalid" unless metadata.fetch("fixture") == File.basename(fixture_path)
+    abort "benchmark fixture byte size is invalid" unless metadata.fetch("bytes") == File.size(fixture_path)
+    abort "benchmark mode metadata is invalid" unless metadata.fetch("mode") == comparison.fetch("mode")
+    abort "benchmark batch metadata is invalid" unless metadata.fetch("batch") == fixture_case.fetch("batch", 1)
+    verify_stable_environment.call(metadata)
+    rounds = comparison.fetch("rounds")
+    abort "benchmark confirmation round count is invalid" unless [1, 3].include?(rounds)
+    abort "benchmark iteration metadata is invalid" unless
+      metadata.fetch("iterations") == fixture_case.fetch("iterations") * rounds
+    abort "benchmark warmup metadata is invalid" unless metadata.fetch("warmup") == fixture_case.fetch("warmup")
+    gated = comparison.fetch("mode") != "stdlib_json"
+    abort "benchmark comparison gate classification is invalid" unless comparison.fetch("gated") == gated
+    expected_status = gated ? "pass" : "report"
+    abort "benchmark comparison did not pass" unless comparison.fetch("status") == expected_status
+    abort "benchmark comparison contains violations" unless comparison.fetch("violations") == []
+
+    key = "#{comparison.fetch('id')}-#{comparison.fetch('mode')}"
+    suffix = rounds == 3 ? "-confirmed" : ""
+    before_path = File.join(evidence_root, "#{key}-before#{suffix}.json")
+    after_path = File.join(evidence_root, "#{key}-after#{suffix}.json")
+    raw_comparison, raw_status = compare_raw.call(before_path, after_path, gated)
+    abort "raw benchmark comparison did not pass" unless raw_status.success?
+    %w[status metadata metrics violations].each do |field|
+      abort "aggregate benchmark #{field} does not match raw evidence" unless
+        comparison.fetch(field) == raw_comparison.fetch(field)
+    end
+    abort "raw benchmark base revision is invalid" unless raw_comparison.dig("source_revisions", "before") == baseline
+    abort "raw benchmark candidate revision is invalid" unless
+      raw_comparison.dig("source_revisions", "after") == revision
+  end
+
+  linearity_manifest = manifest.fetch("linearity")
+  expected_linearity = linearity_manifest.fetch("cases").map { |entry| [entry.fetch("id"), entry.fetch("mode")] }.sort
+  linearity = report.fetch("linearity")
+  abort "linearity evidence is missing" unless linearity.is_a?(Array)
+  actual_linearity = linearity.map { |entry| [entry.fetch("id"), entry.fetch("mode")] }.sort
+  abort "linearity coverage does not match the manifest" unless actual_linearity == expected_linearity
+  linearity.each do |entry|
+    fixture_case = linearity_manifest.fetch("cases").find { |candidate| candidate.fetch("id") == entry.fetch("id") }
+    maximum = entry.fetch("max_growth_4x")
+    abort "linearity threshold does not match the manifest" unless maximum == linearity_manifest.fetch("max_growth_4x")
+    raw_results = fixture_case.fetch("files").each_with_index.map do |name, index|
+      raw_path = File.join(evidence_root, "linearity-#{entry.fetch('id')}-#{index}-after.json")
+      raw_validation, raw_status = compare_raw.call(raw_path, raw_path, false)
+      abort "raw linearity result is invalid" unless raw_status.success? && raw_validation.fetch("status") == "report"
+      raw_result = JSON.parse(File.read(raw_path))
+      fixture_path = File.join(root, "benchmark/fixtures", name)
+      abort "raw linearity revision is invalid" unless raw_result.fetch("source_revision") == revision
+      abort "raw linearity mode is invalid" unless raw_result.fetch("mode") == entry.fetch("mode")
+      abort "raw linearity fixture is invalid" unless raw_result.fetch("fixture") == File.basename(fixture_path)
+      abort "raw linearity fixture checksum is invalid" unless
+        raw_result.fetch("fixture_sha256") == Digest::SHA256.file(fixture_path).hexdigest
+      abort "raw linearity fixture byte size is invalid" unless raw_result.fetch("bytes") == File.size(fixture_path)
+      abort "raw linearity iterations are invalid" unless
+        raw_result.fetch("iterations") == linearity_manifest.fetch("iterations")
+      abort "raw linearity warmup is invalid" unless raw_result.fetch("warmup") == linearity_manifest.fetch("warmup")
+      abort "raw linearity batch is invalid" unless raw_result.fetch("batch") == 1
+      verify_stable_environment.call(raw_result)
+      raw_result
+    end
+    sizes = raw_results.map { |result| result.fetch("bytes") }
+    timings = raw_results.map { |result| result.fetch("median_seconds") }
+    growth = timings.last / timings.first
+    abort "aggregate linearity sizes do not match raw evidence" unless entry.fetch("bytes") == sizes
+    abort "aggregate linearity timings do not match raw evidence" unless entry.fetch("median_seconds") == timings
+    abort "aggregate linearity growth does not match raw evidence" unless entry.fetch("growth_4x") == growth
+    abort "linearity gate did not pass" unless entry.fetch("status") == "pass" && growth <= maximum
+  end
+
+  puts "benchmark release evidence: verified"
 rescue JSON::ParserError, Psych::Exception, KeyError, Errno::ENOENT, TypeError => error
   abort "invalid benchmark evidence: #{error.message}"
 end

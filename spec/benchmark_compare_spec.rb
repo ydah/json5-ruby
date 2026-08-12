@@ -102,11 +102,15 @@ RSpec.describe "benchmark result comparison" do
     zero_report, _stderr, zero_status = compare(result, result(seconds: 0))
     inconsistent = result.merge("median_seconds" => 2.0)
     inconsistent_report, _stderr, inconsistent_status = compare(result, inconsistent)
+    forged_derived = result.merge("megabytes_per_second" => 99_999.0)
+    forged_report, _stderr, forged_status = compare(result, forged_derived)
 
     expect(zero_status.exitstatus).to eq(2)
     expect(zero_report.fetch("status")).to eq("invalid")
     expect(inconsistent_status.exitstatus).to eq(2)
     expect(inconsistent_report.fetch("status")).to eq("invalid")
+    expect(forged_status.exitstatus).to eq(2)
+    expect(forged_report.fetch("status")).to eq("invalid")
   end
 
 

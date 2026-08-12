@@ -78,16 +78,19 @@ namespace :release do
   desc "Require passing stable-runner benchmark evidence for the exact release commit"
   task :benchmark do
     evidence_path = ENV["JSON5_BENCHMARK_EVIDENCE"]
-    abort "set JSON5_BENCHMARK_EVIDENCE to the benchmark gate evidence JSON" unless evidence_path
-    ruby "script/check_benchmark_evidence", evidence_path
+    abort "set JSON5_BENCHMARK_EVIDENCE to the attested benchmark evidence archive" unless evidence_path
+    ruby "script/check_benchmark_archive", evidence_path
   end
 
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
-  task check: %w[release:clean generated conformance fuzz security package benchmark:fixtures]
+  task check: %w[release:clean spec generated conformance fuzz security package benchmark:fixtures]
 end
 
 release_prerequisites = Rake::Task[:release].prerequisites
 release_prerequisites.unshift("release:benchmark") unless release_prerequisites.include?("release:benchmark")
 release_prerequisites.unshift("release:check") unless release_prerequisites.include?("release:check")
+%w[release:source_control_push release:rubygem_push].each do |task_name|
+  Rake::Task[task_name].enhance(%w[release:check release:benchmark])
+end
 
 task default: :spec

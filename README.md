@@ -60,6 +60,11 @@ JSON5::Limits.unbounded` only for trusted input. Diagnostics can be collected in
 an array or sent to a callable; by default warnings are sent to `Warning.warn`.
 Unescaped U+2028 and U+2029 in strings produce diagnostics.
 
+The defaults are 64 MiB input, 512 nesting levels, 16 Mi UTF-16 string code
+units, 1 MiB number tokens, 16 MiB comments, and 10,000,000 entries per
+container. Construct `JSON5::Limits` with individual keyword overrides when an
+application needs a different boundary; a `nil` field disables that one limit.
+
 ```ruby
 warnings = []
 JSON5.parse("'line\u2028separator'", diagnostics: warnings)
@@ -102,16 +107,28 @@ bundle exec rake "benchmark:check[before.json,after.json,5,5]"
 
 The final two arguments are the maximum allowed median-runtime and allocation
 regression percentages. The comparison requires identical fixture/result
-checksums, Ruby/OS/CPU/compiler/host metadata, warmup and iteration settings,
-YJIT state, and relevant environment knobs; incompatible or invalid results are
-rejected. GitHub-hosted CI uploads a report-only artifact because those runners
-do not provide a stable performance environment. Maintainers can manually run
-the default-branch `Benchmark Gate` workflow with reviewed base/candidate SHAs.
-It uses the base revision's trusted harness and comparator on a one-job
-`ephemeral` + `json5-benchmark` self-hosted runner, and enforces both 5%
-thresholds. Never attach the label to a persistent runner: candidate parser code
-is executed, so the runner must be isolated, one-time, and kept on a stable
-power/performance profile.
+checksums, Ruby/OS/CPU/compiler/host metadata, warmup, batch, and iteration
+settings, YJIT state, and relevant environment knobs; incompatible or invalid
+results are rejected. GitHub-hosted CI uploads a report-only artifact because
+those runners do not provide a stable performance environment. Maintainers can
+manually run the default-branch `Benchmark Gate` workflow with a reviewed full
+candidate SHA. The base is fixed by `benchmark/baseline.commit`; callers cannot
+substitute it. The default-branch workflow revision supplies the trusted
+harness, comparator, manifest, and fixtures on a one-job `ephemeral` +
+`json5-benchmark` self-hosted runner. It covers value, lexer, document, and error
+paths, enforces both 5% thresholds, and checks 1x/2x/4x linearity. Never attach
+the label to a persistent runner: candidate parser code is executed, so the
+runner must be isolated, one-time, and kept on a stable power/performance
+profile.
+
+The workflow artifact is a tar archive containing aggregate `evidence.json` and
+all raw measurements. A separate GitHub-hosted job revalidates it and creates a
+GitHub artifact attestation bound to the exact workflow and release commit.
+Before release, set `JSON5_BENCHMARK_EVIDENCE` to the downloaded `.tar.gz` file;
+the release task verifies that attestation before it accepts the fixed base,
+exact release/harness commit, complete manifest coverage, passing comparisons,
+and passing linearity evidence. This verification requires GitHub CLI network
+access.
 
 `release:check` also refuses uncommitted or untracked files, so commit intended
 generated evidence before running the final release gate.
