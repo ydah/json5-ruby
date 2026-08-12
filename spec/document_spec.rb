@@ -56,6 +56,8 @@ RSpec.describe JSON5::Document do
     expect(document.root.raw).to eq("{a: 0x2a, b: 'x',}")
     expect(document.root.members.map { |member| member.name.type }).to eq(%i[identifier_name identifier_name])
     expect(document.root.members.first.value.raw).to eq("0x2a")
+    expect(document.root.members.first.value.raw_span).to eq(JSON5::ByteSpan.new(19, 23))
+    expect(document.root.members.first.name.raw_span).to eq(JSON5::ByteSpan.new(16, 17))
     expect(document.root.members.last.value.quote).to eq(0x27)
     expect(document.root.members.first.name.leading_trivia).to be_empty
     expect(document.trailing_trivia.map(&:kind)).to include(:line_comment)
@@ -217,5 +219,17 @@ RSpec.describe JSON5::Document do
     filename.replace("after.json5")
     expect(document.diagnostics.first.filename).to eq("before.json5")
     expect(document.diagnostics.first.filename).to be_frozen
+  end
+
+  it "keeps caller-owned diagnostic sink contents outside the document" do
+    foreign = String.new("before")
+    sink = [foreign]
+    document = JSON5.parse_document("'a\u2028b'", diagnostics: sink)
+
+    foreign.replace("after")
+    expect(sink.first).to eq("after")
+    expect(document.diagnostics.length).to eq(1)
+    expect(document.diagnostics.first).to equal(sink.last)
+    expect(document.diagnostics.first).to be_a(JSON5::Diagnostic)
   end
 end

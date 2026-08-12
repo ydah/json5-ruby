@@ -23,7 +23,7 @@ module JSON5
         return -0.0 if raw == "-0"
         Integer(raw, 10)
       else
-        Float(raw)
+        decimal_to_float
       end
     end
 
@@ -34,6 +34,17 @@ module JSON5
     end
 
     private
+
+    def decimal_to_float
+      normalized = raw.dup
+      body_start = normalized.start_with?("+", "-") ? 1 : 0
+      normalized.insert(body_start, "0") if normalized.getbyte(body_start) == 0x2e
+      decimal_point = normalized.index(".", body_start)
+      if decimal_point && [nil, 0x45, 0x65].include?(normalized.getbyte(decimal_point + 1))
+        normalized.insert(decimal_point + 1, "0")
+      end
+      Float(normalized)
+    end
 
     def classify(value)
       body = value.delete_prefix("+").delete_prefix("-")

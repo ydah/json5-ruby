@@ -51,8 +51,7 @@ module JSON5
       diagnostics = merged.fetch(:diagnostics)
       diagnostic_target = case diagnostics
       when Array
-        collected_diagnostics = diagnostics
-        diagnostics
+        ->(diagnostic) { collected_diagnostics << diagnostic; diagnostics << diagnostic }
       when :ignore
         :ignore
       else

@@ -4,13 +4,14 @@ module JSON5
   ByteSpan = Data.define(:start_byte, :end_byte)
 
   class Node
-    attr_reader :type, :source, :start_byte, :end_byte, :leading_trivia, :trailing_trivia
+    attr_reader :type, :source, :raw_span, :start_byte, :end_byte, :leading_trivia, :trailing_trivia
 
     def initialize(type:, source:, start_byte:, end_byte:, leading_trivia: [], trailing_trivia: [])
       @type = type.to_sym
       @source = source
       @start_byte = start_byte
       @end_byte = end_byte
+      @raw_span = ByteSpan.new(start_byte, end_byte)
       @leading_trivia = leading_trivia.dup.freeze
       @trailing_trivia = trailing_trivia.dup.freeze
       freeze

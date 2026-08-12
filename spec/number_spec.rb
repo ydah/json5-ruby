@@ -22,6 +22,15 @@ RSpec.describe "JSON5 number lexing" do
     expect(%w[0 1 1. 0.5 .5 1.e2 0x2A -0].map { |source| first_token(source).value }).to eq(%w[0 1 1. 0.5 .5 1.e2 0x2A -0])
   end
 
+  it "converts leading and trailing decimal points on every supported Ruby" do
+    expected = [1.0, 100.0, 0.5, -0.5, 0.01, -0.0]
+    sources = %w[1. 1.e2 .5 -.5 1.e-2 -0.]
+
+    expect(sources.map { |source| JSON5.parse(source) }).to eq(expected)
+    expect(sources.map { |source| JSON5.parse(source, number_mode: :float) }).to eq(expected)
+    expect([JSON5.parse("-0.")].pack("G").unpack1("Q>")).to eq(0x8000000000000000)
+  end
+
   it "rejects malformed boundaries" do
     %w[01 -00 -01 +00 +01 1a 0x 1e +/*x*/1].each do |source|
       expect { first_token(source) }.to raise_error(JSON5::Error)
