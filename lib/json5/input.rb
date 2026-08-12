@@ -78,6 +78,17 @@ module JSON5
       mark
     end
 
+    def self.position_for(source, byte_offset)
+      return [nil, nil] unless source.is_a?(String)
+
+      normalized = source.dup
+      normalized.force_encoding(Encoding::UTF_8) unless normalized.encoding == Encoding::UTF_8
+      input = allocate
+      input.send(:position_at, normalized, [[byte_offset, 0].max, normalized.bytesize].min)
+    rescue ArgumentError, TypeError
+      [nil, nil]
+    end
+
     def byteslice(start_byte, end_byte = index)
       source.byteslice(start_byte...end_byte)
     end

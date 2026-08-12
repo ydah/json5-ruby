@@ -45,6 +45,13 @@ RSpec.describe "JSON5 public API" do
       expect(error.code).to eq("maximum_input_size_exceeded")
       expect(error.byte_offset).to eq(3)
       expect(error.filename).to eq("input.json5")
+      expect([error.line, error.column]).to eq([1, 4])
+    }
+
+    multiline_reader = Object.new
+    multiline_reader.define_singleton_method(:read) { |_size| "ab\ncd" }
+    expect { JSON5.load(multiline_reader, limits: limits) }.to raise_error(JSON5::LimitError) { |error|
+      expect([error.line, error.column]).to eq([2, 1])
     }
 
     hostile_reader = Object.new
@@ -78,5 +85,28 @@ RSpec.describe "JSON5 public API" do
       .to raise_error(ArgumentError, /unknown options: preserve_trivia/)
     expect { JSON5.parse("1", freeze: "yes") }
       .to raise_error(ArgumentError, /freeze must be/)
+
+    reader = Object.new
+    reads = 0
+    reader.define_singleton_method(:read) do |*_args|
+      reads += 1
+      "1"
+    end
+    expect { JSON5.load(reader, number_mode: :unsupported) }
+      .to raise_error(ArgumentError, /number_mode must be/)
+    expect(reads).to eq(0)
+  end
+
+  it "rejects unsupported IO encodings before parsing" do
+    [Encoding::ISO_8859_1, Encoding::Shift_JIS].each do |encoding|
+      source = "1".encode(encoding)
+      reader = Object.new
+      reader.define_singleton_method(:read) { |_size| source }
+      expect { JSON5.load(reader, filename: "encoded.json5") }
+        .to raise_error(JSON5::EncodingError, /UTF-8, US-ASCII, or ASCII-8BIT/) { |error|
+          expect(error.code).to eq("invalid_encoding")
+          expect(error.filename).to eq("encoded.json5")
+        }
+    end
   end
 end

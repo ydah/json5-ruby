@@ -26,8 +26,8 @@ module JSON5
         raise TypeError, "io must respond to #read"
       end
       validate_option_keys!(options, PARSE_OPTION_KEYS)
+      validate_parse_options!(options)
       limits = options.fetch(:limits, Limits.default)
-      validate_limits_option!(limits)
       source = read_source(io, limits, filename: options.fetch(:filename, nil))
       source = source.dup.force_encoding(Encoding::UTF_8) if source.encoding == Encoding::ASCII_8BIT
       parse(source, **options)
@@ -73,26 +73,66 @@ module JSON5
     end
 
     def self.read_source(io, limits, filename: nil)
-      return io.read unless limits.max_input_bytes
-      source = String.new
+      unless limits.max_input_bytes
+        source = io.read
+        validate_read_chunk!(source, filename: filename, byte_offset: 0, preceding: nil)
+        return source
+      end
+
+      source = String.new(encoding: Encoding::BINARY)
       chunk_size = [limits.max_input_bytes + 1, 16 * 1024].min
       while source.bytesize <= limits.max_input_bytes
         chunk = io.read(chunk_size)
-        break if chunk.nil? || chunk.empty?
+        break if chunk.nil?
+        validate_read_chunk!(chunk, filename: filename, byte_offset: source.bytesize, preceding: source)
+        break if chunk.empty?
         remaining = limits.max_input_bytes + 1 - source.bytesize
         if chunk.bytesize >= remaining
+          boundary = source.bytesize
+          prefix = source + chunk.b.byteslice(0, [limits.max_input_bytes - boundary, 0].max).to_s
+          line, column = Input.position_for(prefix, limits.max_input_bytes)
           raise LimitError.new(
             "input exceeds max_input_bytes",
             code: "maximum_input_size_exceeded",
             filename: filename,
             byte_offset: limits.max_input_bytes,
             end_byte_offset: limits.max_input_bytes + 1,
+            line: line,
+            column: column,
             excerpt: limit_excerpt(source, chunk, limits.max_input_bytes)
           )
         end
-        source << chunk
+        source << chunk.b
       end
       source
+    end
+
+    def self.validate_read_chunk!(chunk, filename:, byte_offset:, preceding:)
+      raise TypeError, "io#read must return a String" unless chunk.is_a?(String)
+      return if [Encoding::UTF_8, Encoding::US_ASCII, Encoding::ASCII_8BIT].include?(chunk.encoding)
+
+      line, column = Input.position_for(preceding || chunk, byte_offset)
+      raise EncodingError.new(
+        "source must be UTF-8, US-ASCII, or ASCII-8BIT",
+        code: "invalid_encoding",
+        filename: filename,
+        byte_offset: byte_offset,
+        end_byte_offset: byte_offset + [chunk.bytesize, 1].min,
+        line: line,
+        column: column,
+        excerpt: limit_excerpt(preceding || String.new(encoding: Encoding::BINARY), chunk, byte_offset)
+      )
+    end
+
+    def self.validate_parse_options!(options)
+      merged = DEFAULT_OPTIONS.merge(options)
+      validate_limits_option!(merged.fetch(:limits))
+      validate_diagnostics_option!(merged.fetch(:diagnostics))
+      validate_boolean_option!(merged.fetch(:freeze), :freeze)
+      validate_enum_option!(RubyValueBuilder::VALID_DUPLICATE_POLICIES, merged.fetch(:duplicate_keys), :duplicate_keys)
+      validate_enum_option!(RubyValueBuilder::VALID_NUMBER_MODES, merged.fetch(:number_mode), :number_mode)
+      validate_enum_option!(RubyValueBuilder::VALID_STRING_MODES, merged.fetch(:string_mode), :string_mode)
+      validate_enum_option!([:error, :replace], merged.fetch(:lone_surrogate), :lone_surrogate)
     end
 
     def self.limit_excerpt(source, chunk, byte_offset, radius: 40)
@@ -149,9 +189,7 @@ module JSON5
     private
 
     def validate_options
-      self.class.send(:validate_limits_option!, @options.fetch(:limits))
-      self.class.send(:validate_diagnostics_option!, @options.fetch(:diagnostics))
-      self.class.send(:validate_boolean_option!, @options.fetch(:freeze), :freeze)
+      self.class.send(:validate_parse_options!, @options)
     end
 
     def self.validate_option_keys!(options, allowed_keys)
@@ -177,6 +215,12 @@ module JSON5
       return if value == true || value == false
 
       raise ArgumentError, "#{name} must be true or false"
+    end
+
+    def self.validate_enum_option!(allowed, value, name)
+      return if allowed.include?(value)
+
+      raise ArgumentError, "#{name} must be one of #{allowed.inspect}"
     end
 
     def translate_parse_error(error)
