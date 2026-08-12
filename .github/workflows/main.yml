@@ -38,4 +38,5 @@ jobs:
       - name: Verify runtime dependency policy
         run: ruby -e 'spec = Gem::Specification.load("json5.gemspec"); abort "runtime dependency found" unless spec.runtime_dependencies.empty?'
       - name: Verify clean runtime loading
-        run: ruby --disable-gems -Ilib -e 'require "json5"; abort unless JSON5.parse("{a: 1}")["a"] == 1'
+        run: >-
+          ruby --disable-gems -Ilib -e 'require "json5"; abort unless JSON5.parse("{a: 1}")["a"] == 1'
