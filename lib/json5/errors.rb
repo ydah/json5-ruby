@@ -34,6 +34,27 @@ module JSON5
         excerpt: excerpt
       }
     end
+
+    def with_context(filename: self.filename, byte_offset: self.byte_offset,
+                     end_byte_offset: self.end_byte_offset, line: self.line,
+                     column: self.column, excerpt: self.excerpt)
+      return self if self.byte_offset && self.end_byte_offset && self.line && self.column && self.excerpt
+
+      enriched = self.class.new(
+        message,
+        code: code,
+        filename: filename,
+        byte_offset: byte_offset,
+        end_byte_offset: end_byte_offset,
+        line: line,
+        column: column,
+        unexpected: unexpected,
+        expected: expected,
+        excerpt: excerpt
+      )
+      enriched.set_backtrace(backtrace) if backtrace
+      enriched
+    end
   end
 
   class EncodingError < Error; end

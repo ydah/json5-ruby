@@ -8,7 +8,7 @@ module JSON5
 
     def initialize(number_mode: :native, string_mode: :ruby, lone_surrogate: :error,
                    duplicate_keys: :last, limits: Limits.default, diagnostics: nil,
-                   freeze_values: false)
+                   freeze_values: false, source: nil, filename: nil)
       validate_option!(VALID_NUMBER_MODES, number_mode, :number_mode)
       validate_option!(VALID_STRING_MODES, string_mode, :string_mode)
       validate_option!(%i[error replace], lone_surrogate, :lone_surrogate)
@@ -23,20 +23,34 @@ module JSON5
       @limits = limits
       @diagnostics = DiagnosticSink.build(diagnostics)
       @freeze_values = freeze_values
+      @source = source
+      @filename = filename
+      @value_tokens = {}
+      @key_tokens = {}
+    end
+
+    def observe_token(token)
+      @last_token = token
+      value = token.value
+      @value_tokens[value.object_id] = token if value
     end
 
     def string(value)
+      token = take_value_token(value)
       result = case @string_mode
       when :code_units
         value
       else
-        emit_lone_surrogate_warning(value) if @lone_surrogate == :replace
+        emit_lone_surrogate_warning(value, token) if @lone_surrogate == :replace
         value.to_utf8(lone_surrogate: @lone_surrogate)
       end
       @freeze_values ? deep_freeze(result) : result
+    rescue ConversionError => error
+      raise contextual_error(error, token)
     end
 
     def number(value)
+      token = take_value_token(value)
       number_value = value.is_a?(NumberValue) ? value : NumberValue.new(value)
       result = case @number_mode
       when :lexeme
@@ -47,36 +61,52 @@ module JSON5
         number_value.to_native
       end
       @freeze_values ? deep_freeze(result) : result
+    rescue JSON5::Error => error
+      raise contextual_error(error, token)
     end
 
     def member_name(value)
-      return value if @string_mode == :code_units && value.is_a?(ECMAString)
+      token = take_value_token(value)
+      if @string_mode == :code_units
+        key = value.is_a?(ECMAString) ? value : ECMAString.new(value.raw.codepoints)
+        remember_key(key, token)
+        return key
+      end
       raw = value.is_a?(NumberValue) ? value.raw : value
-      return raw.to_s if raw.is_a?(String)
+      if raw.is_a?(String)
+        key = raw.to_s
+        remember_key(key, token)
+        return key
+      end
 
       begin
-        value.to_utf8(lone_surrogate: :error)
+        key = value.to_utf8(lone_surrogate: :error)
+        remember_key(key, token)
+        key
       rescue ConversionError => error
-        raise ConversionError.new(
+        raise contextual_error(ConversionError.new(
           "lone surrogate cannot be used as a Ruby Hash key",
-          code: "lone_surrogate_key",
-          byte_offset: error.byte_offset
-        )
+          code: "lone_surrogate_key"
+        ), token)
       end
     end
 
     def object(members)
       enforce_entry_limit(members.length)
-      return ObjectValue.new(members) if @duplicate_keys == :preserve
+      if @duplicate_keys == :preserve
+        members.each { |key, _value| @key_tokens.delete(key.object_id) }
+        return ObjectValue.new(members)
+      end
 
       result = {}
       members.each do |key, value|
+        token = @key_tokens.delete(key.object_id)
         if result.key?(key)
           case @duplicate_keys
           when :first
             next
           when :error
-            raise DuplicateKeyError.new("duplicate object member name", code: "duplicate_key")
+            raise contextual_error(DuplicateKeyError.new("duplicate object member name", code: "duplicate_key"), token)
           end
         end
         result[key] = value
@@ -120,7 +150,10 @@ module JSON5
 
     def enforce_entry_limit(count)
       return unless @limits.max_container_entries && count > @limits.max_container_entries
-      raise LimitError.new("container exceeds max_container_entries", code: "maximum_container_entries_exceeded")
+      raise contextual_error(
+        LimitError.new("container exceeds max_container_entries", code: "maximum_container_entries_exceeded"),
+        @last_token
+      )
     end
 
     def validate_option!(allowed, value, name)
@@ -138,14 +171,45 @@ module JSON5
       value.freeze
     end
 
-    def emit_lone_surrogate_warning(value)
+    def emit_lone_surrogate_warning(value, token)
       return unless value.code_units.any? { |unit| unit.between?(0xd800, 0xdfff) }
       @diagnostics.emit(
         code: "lone_surrogate_replaced",
         message: "lone surrogate was replaced with U+FFFD",
-        byte_offset: 0,
-        end_byte_offset: 0
+        byte_offset: token&.start_byte || 0,
+        end_byte_offset: token&.end_byte || 0,
+        line: token&.line,
+        column: token&.column
       )
+    end
+
+    def take_value_token(value)
+      @value_tokens.delete(value.object_id)
+    end
+
+    def remember_key(key, token)
+      @key_tokens[key.object_id] = token if token
+    end
+
+    def contextual_error(error, token)
+      return error unless token
+
+      error.with_context(
+        filename: error.filename || @filename,
+        byte_offset: error.byte_offset || token.start_byte,
+        end_byte_offset: error.end_byte_offset || token.end_byte,
+        line: error.line || token.line,
+        column: error.column || token.column,
+        excerpt: error.excerpt || excerpt_at(token.start_byte)
+      )
+    end
+
+    def excerpt_at(byte_offset, radius: 40)
+      return nil unless @source
+
+      start_byte = [byte_offset - radius, 0].max
+      finish_byte = [byte_offset + radius, @source.bytesize].min
+      @source.byteslice(start_byte...finish_byte)&.scrub
     end
   end
 end

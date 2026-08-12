@@ -43,13 +43,15 @@ module JSON5
       @filename = filename
     end
 
-    def emit(code:, message:, byte_offset:, end_byte_offset:)
+    def emit(code:, message:, byte_offset:, end_byte_offset:, line: nil, column: nil)
       diagnostic = Diagnostic.new(
         code: code,
         message: message,
         filename: @filename,
         byte_offset: byte_offset,
-        end_byte_offset: end_byte_offset
+        end_byte_offset: end_byte_offset,
+        line: line,
+        column: column
       )
       if @target.is_a?(Array)
         @target << diagnostic

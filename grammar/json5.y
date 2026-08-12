@@ -60,6 +60,7 @@ end
 
 def next_token
   token = @lexer.next_token
+  @builder.observe_token(token)
   return false if token.kind == :EOF
 
   [token.kind, token.value]

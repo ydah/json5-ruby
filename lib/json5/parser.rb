@@ -94,7 +94,9 @@ module JSON5
         duplicate_keys: @options.fetch(:duplicate_keys),
         limits: @options.fetch(:limits),
         diagnostics: @options.fetch(:diagnostics),
-        freeze_values: @options.fetch(:freeze)
+        freeze_values: @options.fetch(:freeze),
+        source: @input.source,
+        filename: @options.fetch(:filename)
       )
       lexer = Lexer.new(
         @input,
@@ -105,10 +107,10 @@ module JSON5
       @lexer = lexer
       generated = GeneratedParser.new(lexer, builder)
       generated.parse_tokens
-    rescue JSON5::Error
-      raise
+    rescue JSON5::Error => error
+      raise enrich_error(error)
     rescue Ibex::Runtime::ParseError => error
-      raise translate_parse_error(error)
+      raise enrich_error(translate_parse_error(error))
     end
 
     private
@@ -140,6 +142,22 @@ module JSON5
         column: token&.column || @input.column,
         unexpected: unexpected,
         expected: expected
+      )
+    end
+
+    def enrich_error(error)
+      return error if error.byte_offset && error.end_byte_offset && error.line && error.column && error.excerpt
+
+      token = @lexer&.last_token
+      offset = error.byte_offset || token&.start_byte || @input.index
+      finish = error.end_byte_offset || token&.end_byte || @input.index
+      error.with_context(
+        filename: error.filename || @options.fetch(:filename),
+        byte_offset: offset,
+        end_byte_offset: finish,
+        line: error.line || token&.line || @input.line,
+        column: error.column || token&.column || @input.column,
+        excerpt: error.excerpt || @input.excerpt_at(offset)
       )
     end
   end

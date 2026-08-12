@@ -20,6 +20,13 @@ RSpec.describe "JSON5 public API" do
     expect(number.raw).to eq("0x2a")
   end
 
+  it "uses one exact key representation for literal and quoted names" do
+    value = JSON5.parse("{Infinity: 1, 'Infinity': 2}", string_mode: :code_units, duplicate_keys: :preserve)
+    keys = value.members.map(&:key)
+    expect(keys).to all(be_a(JSON5::ECMAString))
+    expect(keys[0]).to eq(keys[1])
+  end
+
   it "loads from an IO and enforces input limits" do
     expect(JSON5.load(StringIO.new("{a: 1}"))).to eq("a" => 1)
     limits = JSON5::Limits.new(max_input_bytes: 3)

@@ -198,15 +198,24 @@ module JSON5
         end_byte_offset: token.end_byte,
         line: token.line,
         column: token.column,
-        unexpected: token.kind.to_s
+        unexpected: token.kind.to_s,
+        excerpt: @input.excerpt_at(token.start_byte)
       )
     end
 
     def enforce_entry_limit(count)
       return unless @limits.max_container_entries && count > @limits.max_container_entries
+      token = @lexer.last_token || @current
+      offset = token&.start_byte || @input.index
       raise LimitError.new(
         "container exceeds max_container_entries",
-        code: "maximum_container_entries_exceeded"
+        code: "maximum_container_entries_exceeded",
+        filename: @filename,
+        byte_offset: offset,
+        end_byte_offset: token&.end_byte || offset,
+        line: token&.line || @input.line,
+        column: token&.column || @input.column,
+        excerpt: @input.excerpt_at(offset)
       )
     end
   end

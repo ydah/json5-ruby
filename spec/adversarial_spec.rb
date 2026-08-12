@@ -28,6 +28,24 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(error.excerpt.bytesize).to be <= 81
   end
 
+  it "attaches context to parser and builder errors" do
+    syntax_error = begin
+      JSON5.parse("{a:}", filename: "config.json5")
+    rescue JSON5::Error => raised
+      raised
+    end
+    expect(syntax_error.filename).to eq("config.json5")
+    expect(syntax_error.excerpt).to eq("{a:}")
+
+    duplicate_error = begin
+      JSON5.parse("{a: 1, a: 2}", duplicate_keys: :error)
+    rescue JSON5::Error => raised
+      raised
+    end
+    expect(duplicate_error.byte_offset).to eq(7)
+    expect(duplicate_error.excerpt).to include("a: 2")
+  end
+
   it "preserves negative zero and special number semantics" do
     native = JSON5.parse("-0")
     float = JSON5.parse("-0", number_mode: :float)
@@ -59,5 +77,7 @@ RSpec.describe "JSON5 safety boundaries" do
     document = JSON5.parse_document("'a\u2029b'", diagnostics: ->(diagnostic) { callbacks << diagnostic })
     expect(document.diagnostics.map(&:code)).to eq(["unescaped_paragraph_separator_in_string"])
     expect(callbacks.map(&:code)).to eq(["unescaped_paragraph_separator_in_string"])
+    expect(callbacks.first.line).to eq(1)
+    expect(callbacks.first.column).to eq(3)
   end
 end
