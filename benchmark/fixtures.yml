@@ -6,7 +6,7 @@ cases:
     modes: [value, lexer, document]
     iterations: 25
     warmup: 5
-    batch: 200
+    batch: 1000
   - id: json-compact-1m
     file: json-compact-1m.json
     modes: [value, lexer, stdlib_json]
