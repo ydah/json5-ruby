@@ -37,6 +37,11 @@ Dir.mktmpdir("json5-generated-check-") do |directory|
       "--manifest=#{manifest}", "-o", parser, grammar
     ]
     abort "generated parser is stale" unless system(*parser_command)
+    parser_check_command = ibex + [
+      "--warnings=all,error", "--algorithm=lalr", "-E", "-F", "--check",
+      "--manifest=#{manifest}", "-o", parser, grammar
+    ]
+    abort "Ibex generated parser check failed" unless system(*parser_check_command)
     unicode_environment = { "JSON5_UNICODE_OUTPUT" => unicode }
     unicode_generator = [RbConfig.ruby, File.join(root, "script/generate_unicode_tables")]
     abort "generated Unicode tables are stale" unless system(unicode_environment, *unicode_generator)

@@ -79,7 +79,10 @@ bundle exec rake package
 `bundle exec rake release:check` runs all deterministic release gates above. The
 generated and conformance tasks are read-only: intentional updates use
 `bundle exec rake generated:update` and `bundle exec rake conformance:update`,
-followed by the corresponding read-only check. The package gate verifies that
+followed by the corresponding read-only check. `rake generated` regenerates into
+a temporary directory, runs Ibex's own `--check` against that raw output, then
+compares the canonicalized parser, manifest, automaton, verifier report, metrics,
+and Unicode table byte-for-byte with the committed artifacts. The package gate verifies that
 runtime dependencies are empty, inspects gem contents, installs into a clean
 temporary gem home, and smoke-tests the installed artifact.
 
