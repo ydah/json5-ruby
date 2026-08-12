@@ -21,45 +21,64 @@ concurrency:
 
 jobs:
   compare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: [self-hosted, ephemeral, json5-benchmark]
     timeout-minutes: 20
     env:
       JSON5_BENCHMARK_PROFILE: stable-ephemeral-self-hosted
+      BASE_SHA: ${{ inputs.base_sha }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
     steps:
-      - name: Check out trusted base
+      - name: Validate immutable revisions
+        shell: bash
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Check out trusted harness
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.base_sha }}
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+      - name: Check out base implementation
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.BASE_SHA }}
           path: base
           persist-credentials: false
       - name: Check out reviewed candidate
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.candidate_sha }}
+          ref: ${{ env.CANDIDATE_SHA }}
           path: candidate
           persist-credentials: false
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1
         with:
           ruby-version: '4.0'
+      - name: Verify checked out revisions
+        shell: bash
+        run: |
+          [[ "$(git -C base rev-parse HEAD)" == "$BASE_SHA" ]]
+          [[ "$(git -C candidate rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
       - name: Measure base with trusted harness
         run: >-
-          ruby base/benchmark/run.rb
+          ruby harness/benchmark/run.rb
           --library-path=base/lib
-          --fixture=base/benchmark/fixtures/sample.json5
-          --source-revision=${{ inputs.base_sha }}
+          --fixture=harness/benchmark/fixtures/sample.json5
+          --source-revision=${{ env.BASE_SHA }}
           --iterations=25 --warmup=5
           --output=${{ runner.temp }}/benchmark-before.json
       - name: Measure candidate with trusted harness
         run: >-
-          ruby base/benchmark/run.rb
+          ruby harness/benchmark/run.rb
           --library-path=candidate/lib
-          --fixture=base/benchmark/fixtures/sample.json5
-          --source-revision=${{ inputs.candidate_sha }}
+          --fixture=harness/benchmark/fixtures/sample.json5
+          --source-revision=${{ env.CANDIDATE_SHA }}
           --iterations=25 --warmup=5
           --output=${{ runner.temp }}/benchmark-after.json
       - name: Enforce thresholds with trusted comparator
         run: >-
-          ruby base/benchmark/compare.rb
+          ruby harness/benchmark/compare.rb
           --max-regression=5
           --max-allocation-regression=5
           ${{ runner.temp }}/benchmark-before.json

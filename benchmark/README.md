@@ -15,3 +15,10 @@ The committed baseline is a reference for the development environment, not a
 portable absolute performance promise. Compare changes on the same Ruby
 engine, machine, fixture checksum, and iteration settings.
 `baseline.commit` identifies the code measured by the committed result.
+
+The blocking 5% runtime/allocation gate is the manually dispatched
+`benchmark-gate.yml` workflow on the default branch. It accepts only full commit
+SHAs, runs on an ephemeral labeled runner, and uses the default-branch workflow
+revision's harness and fixture for both implementations. The ordinary hosted CI
+benchmark remains report-only because its hardware is not stable enough for a
+release threshold.

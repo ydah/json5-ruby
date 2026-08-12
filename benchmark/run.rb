@@ -28,9 +28,6 @@ end
 
 abort "iterations must be positive" unless options[:iterations].positive?
 abort "warmup must be non-negative" if options[:warmup].negative?
-$LOAD_PATH.unshift(options.fetch(:library_path))
-require "json5"
-
 unless options[:source_revision]
   source_root = File.expand_path("..", options.fetch(:library_path))
   revision, status = Open3.capture2("git", "-C", source_root, "rev-parse", "HEAD")
@@ -38,6 +35,8 @@ unless options[:source_revision]
   options[:source_revision] = revision.strip
 end
 abort "source revision must be a full Git SHA" unless options.fetch(:source_revision).match?(/\A[0-9a-f]{40}\z/)
+$LOAD_PATH.unshift(options.fetch(:library_path))
+require "json5"
 
 cpu_model = if File.readable?("/proc/cpuinfo")
               File.foreach("/proc/cpuinfo").find { |line| line.start_with?("model name", "Hardware") }
