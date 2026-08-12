@@ -24,7 +24,7 @@ verification = [
   "gh", "attestation", "verify", archive,
   "--repo", "ydah/json5",
   "--signer-workflow", "ydah/json5/.github/workflows/benchmark-gate.yml",
-  "--source-ref", "refs/tags/benchmark-builder-v7",
+  "--source-ref", "refs/tags/benchmark-builder-v8",
   "--source-digest", trusted_builder,
   "--signer-digest", trusted_builder
 ]
