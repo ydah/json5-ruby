@@ -2,14 +2,15 @@
 
 module JSON5
   class Node
-    attr_reader :type, :source, :start_byte, :end_byte, :leading_trivia
+    attr_reader :type, :source, :start_byte, :end_byte, :leading_trivia, :trailing_trivia
 
-    def initialize(type:, source:, start_byte:, end_byte:, leading_trivia: [])
+    def initialize(type:, source:, start_byte:, end_byte:, leading_trivia: [], trailing_trivia: [])
       @type = type.to_sym
       @source = source
       @start_byte = start_byte
       @end_byte = end_byte
       @leading_trivia = leading_trivia.freeze
+      @trailing_trivia = trailing_trivia.freeze
       freeze
     end
 
@@ -58,13 +59,14 @@ module JSON5
   end
 
   class MemberNode < Node
-    attr_reader :name, :value, :colon_start_byte, :colon_end_byte
+    attr_reader :name, :value, :colon_start_byte, :colon_end_byte, :colon_leading_trivia
 
-    def initialize(name:, value:, colon_start_byte:, colon_end_byte:, **attributes)
+    def initialize(name:, value:, colon_start_byte:, colon_end_byte:, colon_leading_trivia: [], **attributes)
       @name = name
       @value = value
       @colon_start_byte = colon_start_byte
       @colon_end_byte = colon_end_byte
+      @colon_leading_trivia = colon_leading_trivia.freeze
       super(type: :member, **attributes)
     end
   end
@@ -79,10 +81,11 @@ module JSON5
   end
 
   class ArrayNode < Node
-    attr_reader :elements
+    attr_reader :elements, :element_trailing_trivia
 
-    def initialize(elements:, **attributes)
+    def initialize(elements:, element_trailing_trivia: [], **attributes)
       @elements = elements.freeze
+      @element_trailing_trivia = element_trailing_trivia.freeze
       super(type: :array, **attributes)
     end
   end

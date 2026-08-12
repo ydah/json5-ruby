@@ -47,6 +47,7 @@ module JSON5
 
     def parse_object(open)
       members = []
+      trailing_trivia = []
       close = advance
       unless close.kind == "}"
         @current = close
@@ -56,6 +57,7 @@ module JSON5
           fail_parse("unexpected_token", "expected ':' after object member name", colon) unless colon.kind == ":"
           value = parse_value
           enforce_entry_limit(members.length + 1)
+          separator = advance
           members << MemberNode.new(
             name: name,
             value: value,
@@ -64,28 +66,39 @@ module JSON5
             source: @source,
             start_byte: name.start_byte,
             end_byte: value.end_byte,
-            leading_trivia: name.leading_trivia
+            leading_trivia: name.leading_trivia,
+            trailing_trivia: separator.leading_trivia,
+            colon_leading_trivia: colon.leading_trivia
           )
-          separator = advance
-          break close = advance if separator.kind == "," && peek.kind == "}"
-          break close = separator if separator.kind == "}"
+          if separator.kind == "}"
+            close = separator
+            break
+          end
           fail_parse("unexpected_token", "expected ',' or '}' in object", separator) unless separator.kind == ","
-          close = advance
-          break if close.kind == "}"
-          @current = close
+          if peek.kind == "}"
+            close = advance
+            trailing_trivia = close.leading_trivia
+            break
+          end
+          @current = advance
         end
+      else
+        trailing_trivia = close.leading_trivia
       end
       ObjectNode.new(
         members: members,
         source: @source,
         start_byte: open.start_byte,
         end_byte: close.end_byte,
-        leading_trivia: open.leading_trivia
+        leading_trivia: open.leading_trivia,
+        trailing_trivia: trailing_trivia
       )
     end
 
     def parse_array(open)
       elements = []
+      element_trailing_trivia = []
+      trailing_trivia = []
       close = advance
       unless close.kind == "]"
         loop do
@@ -94,20 +107,30 @@ module JSON5
           enforce_entry_limit(elements.length + 1)
           elements << element
           separator = advance
-          break close = advance if separator.kind == "," && peek.kind == "]"
-          break close = separator if separator.kind == "]"
+          element_trailing_trivia << separator.leading_trivia
+          if separator.kind == "]"
+            close = separator
+            break
+          end
           fail_parse("unexpected_token", "expected ',' or ']' in array", separator) unless separator.kind == ","
-          close = advance
-          break if close.kind == "]"
-          @current = close
+          if peek.kind == "]"
+            close = advance
+            trailing_trivia = close.leading_trivia
+            break
+          end
+          @current = advance
         end
+      else
+        trailing_trivia = close.leading_trivia
       end
       ArrayNode.new(
         elements: elements,
+        element_trailing_trivia: element_trailing_trivia,
         source: @source,
         start_byte: open.start_byte,
         end_byte: close.end_byte,
-        leading_trivia: open.leading_trivia
+        leading_trivia: open.leading_trivia,
+        trailing_trivia: trailing_trivia
       )
     end
 
