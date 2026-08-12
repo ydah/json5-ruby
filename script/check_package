@@ -13,6 +13,9 @@ root = File.expand_path("..", __dir__)
 gemspec_path = File.join(root, "json5.gemspec")
 specification = Gem::Specification.load(gemspec_path) || abort("invalid gemspec")
 abort "runtime dependency found" unless specification.runtime_dependencies.empty?
+public_uris = specification.metadata.values_at("homepage_uri", "source_code_uri")
+abort "homepage and source code URIs must be distinct" unless public_uris.all? { |uri| uri && !uri.empty? } &&
+  public_uris.uniq.length == public_uris.length
 GitTreeVerifier.verify!(root, paths: ["json5.gemspec", *specification.files])
 clean_environment = ENV.keys.grep(/\A(?:BUNDLE|BUNDLER|RUBYOPT|RUBYLIB)/).to_h { |name| [name, nil] }.freeze
 
