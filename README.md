@@ -111,7 +111,7 @@ checksums, Ruby/OS/CPU/compiler/host metadata, warmup, batch, and iteration
 settings, YJIT state, and relevant environment knobs; incompatible or invalid
 results are rejected. GitHub-hosted CI uploads a report-only artifact because
 those runners do not provide a stable performance environment. Maintainers run
-the `Benchmark Gate` workflow at the immutable `benchmark-builder-v11` tag with
+the `Benchmark Gate` workflow at the immutable `benchmark-builder-v12` tag with
 a reviewed full candidate SHA. The base is fixed by
 `benchmark/baseline.commit`; callers cannot substitute it.
 `benchmark/trusted_builder.commit` pins the workflow revision that supplies the
