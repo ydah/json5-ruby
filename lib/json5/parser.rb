@@ -79,19 +79,33 @@ module JSON5
       while source.bytesize <= limits.max_input_bytes
         chunk = io.read(chunk_size)
         break if chunk.nil? || chunk.empty?
+        remaining = limits.max_input_bytes + 1 - source.bytesize
+        if chunk.bytesize >= remaining
+          raise LimitError.new(
+            "input exceeds max_input_bytes",
+            code: "maximum_input_size_exceeded",
+            filename: filename,
+            byte_offset: limits.max_input_bytes,
+            end_byte_offset: limits.max_input_bytes + 1,
+            excerpt: limit_excerpt(source, chunk, limits.max_input_bytes)
+          )
+        end
         source << chunk
-        next unless source.bytesize > limits.max_input_bytes
-
-        raise LimitError.new(
-          "input exceeds max_input_bytes",
-          code: "maximum_input_size_exceeded",
-          filename: filename,
-          byte_offset: limits.max_input_bytes,
-          end_byte_offset: source.bytesize,
-          excerpt: source.byteslice([limits.max_input_bytes - 40, 0].max...source.bytesize + 40)&.scrub
-        )
       end
       source
+    end
+
+    def self.limit_excerpt(source, chunk, byte_offset, radius: 40)
+      start_byte = [byte_offset - radius, 0].max
+      finish_byte = byte_offset + radius
+      excerpt = String.new(encoding: Encoding::BINARY)
+      if start_byte < source.bytesize
+        excerpt << source.byteslice(start_byte...[finish_byte, source.bytesize].min).to_s.b
+      end
+      chunk_start = [start_byte - source.bytesize, 0].max
+      chunk_finish = [finish_byte - source.bytesize, 0].max
+      excerpt << chunk.byteslice(chunk_start...chunk_finish).to_s.b
+      excerpt.force_encoding(Encoding::UTF_8).scrub
     end
 
     def initialize(source, **options)

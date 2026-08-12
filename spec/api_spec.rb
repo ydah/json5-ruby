@@ -20,6 +20,13 @@ RSpec.describe "JSON5 public API" do
     expect(number.raw).to eq("0x2a")
   end
 
+  it "preserves lone-surrogate keys with the preserve policy" do
+    value = JSON5.parse('{"\\uD800": 1}', duplicate_keys: :preserve)
+    key = JSON5::ECMAString.new([0xd800])
+    expect(value.members.first.key).to eq(key)
+    expect(value[key]).to eq(1)
+  end
+
   it "uses one exact key representation for literal and quoted names" do
     value = JSON5.parse("{Infinity: 1, 'Infinity': 2}", string_mode: :code_units, duplicate_keys: :preserve)
     keys = value.members.map(&:key)
@@ -38,6 +45,19 @@ RSpec.describe "JSON5 public API" do
       expect(error.code).to eq("maximum_input_size_exceeded")
       expect(error.byte_offset).to eq(3)
       expect(error.filename).to eq("input.json5")
+    }
+
+    hostile_reader = Object.new
+    hostile_reader.define_singleton_method(:read) { |_size| "x" * 10_000 }
+    expect { JSON5.load(hostile_reader, limits: limits) }.to raise_error(JSON5::LimitError) { |error|
+      expect(error.excerpt.bytesize).to be <= 81
+      expect(error.end_byte_offset).to eq(4)
+    }
+
+    exact_reader = Object.new
+    exact_reader.define_singleton_method(:read) { |_size| "1234" }
+    expect { JSON5.load(exact_reader, limits: limits) }.to raise_error(JSON5::LimitError) { |error|
+      expect(error.end_byte_offset).to eq(4)
     }
   end
 

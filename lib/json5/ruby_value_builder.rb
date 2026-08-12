@@ -89,6 +89,10 @@ module JSON5
         remember_key(key, token)
         key
       rescue ConversionError => error
+        if @duplicate_keys == :preserve
+          remember_key(value, token)
+          return value
+        end
         raise contextual_error(ConversionError.new(
           "lone surrogate cannot be used as a Ruby Hash key",
           code: "lone_surrogate_key"
