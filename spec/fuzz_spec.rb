@@ -2,6 +2,8 @@
 
 require "set"
 require "digest"
+require "json"
+require "fileutils"
 require "yaml"
 
 module DeterministicJSON5Fuzz
@@ -291,6 +293,80 @@ module DeterministicJSON5Fuzz
       end
     )
   ].freeze
+
+  METAMORPHIC_SEED = 0x51A7E
+  METAMORPHIC_ITERATIONS = 100
+
+  def self.each_generated(config = CONFIG)
+    config.fetch("seeds").each do |seed|
+      generator = Generator.new(
+        seed: seed,
+        max_depth: config.fetch("max_depth"),
+        max_width: config.fetch("max_width"),
+        feature_weights: config.fetch("feature_weights"),
+        feature_rates: config.fetch("feature_rates")
+      )
+      config.fetch("iterations_per_seed").times do |iteration|
+        yield seed, iteration, generator.generate
+      end
+    end
+  end
+
+  def self.each_metamorphic
+    random = Random.new(METAMORPHIC_SEED)
+    METAMORPHIC_ITERATIONS.times do |iteration|
+      key = "key#{iteration}"
+      value = Array.new(4) { (0x41 + random.rand(26)).chr }.join
+      escaped_key = "\\u006B#{key.delete_prefix('k')}"
+      hex_value = value.bytes.map { |byte| format("\\x%02X", byte) }.join
+      unicode_value = value.bytes.map { |byte| format("\\u%04X", byte) }.join
+      expected = { key => value }
+      variants = [
+        "{#{key}: '#{value}'}",
+        "/* before */ { '#{key}' /* colon */ : \"#{value}\", } // after",
+        "{#{escaped_key}: '#{hex_value}'}",
+        "{\"#{key}\": \"#{unicode_value}\"}"
+      ]
+      variants.each_with_index { |source, variant| yield iteration, variant, source, expected }
+    end
+  end
+
+  def self.each_invalid_mutation
+    INVALID_MUTATIONS.each { |mutation| yield mutation, mutation.apply }
+  end
+
+  def self.corpus_sha256
+    digest = Digest::SHA256.new
+    record = lambda do |category, source|
+      label = category.to_s.b
+      bytes = source.b
+      digest << [label.bytesize].pack("Q>") << label
+      digest << [bytes.bytesize].pack("Q>") << bytes
+    end
+    each_generated { |seed, iteration, generated| record.call("valid/#{seed}/#{iteration}", generated.source) }
+    each_metamorphic do |iteration, variant, source, _expected|
+      record.call("metamorphic/#{iteration}/#{variant}", source)
+    end
+    each_invalid_mutation do |mutation, mutated|
+      record.call("mutation/#{mutation.id}/template", mutation.template)
+      record.call("mutation/#{mutation.id}/mutated", mutated)
+    end
+    digest.hexdigest
+  end
+
+  def self.with_failure_artifact(payload)
+    yield
+  rescue StandardError => error
+    path = ENV["JSON5_FUZZ_FAILURE_PATH"]
+    if path && !path.empty?
+      FileUtils.mkdir_p(File.dirname(File.expand_path(path)))
+      File.write(path, JSON.pretty_generate(payload.merge(
+        "error_class" => error.class.name,
+        "error_message" => error.message
+      )) + "\n")
+    end
+    raise
+  end
 end
 
 RSpec.describe "deterministic JSON5 grammar fuzzing" do
@@ -300,6 +376,11 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
     leading_dot trailing_dot exponent hex infinity nan negative_zero line_continuation
     unescaped_line_separator unescaped_paragraph_separator non_special_escape
   ].freeze
+
+  before(:all) do
+    path = ENV["JSON5_FUZZ_FAILURE_PATH"]
+    File.delete(path) if path && File.file?(path)
+  end
 
   def expect_equivalent(actual, expected, context)
     if expected.is_a?(Float) && expected.nan?
@@ -329,21 +410,15 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
   it "parses reproducible JSON5-feature-rich values" do
     config = DeterministicJSON5Fuzz::CONFIG
     observed_features = Set.new
-    corpus_digest = Digest::SHA256.new
 
-    config.fetch("seeds").each do |seed|
-      generator = DeterministicJSON5Fuzz::Generator.new(
-        seed: seed,
-        max_depth: config.fetch("max_depth"),
-        max_width: config.fetch("max_width"),
-        feature_weights: config.fetch("feature_weights"),
-        feature_rates: config.fetch("feature_rates")
-      )
-
-      config.fetch("iterations_per_seed").times do |iteration|
-        generated = generator.generate
-        context = "seed=#{seed} iteration=#{iteration}\nsource=#{generated.source.dump}"
-        corpus_digest << [generated.source.bytesize].pack("Q>") << generated.source.b
+    DeterministicJSON5Fuzz.each_generated(config) do |seed, iteration, generated|
+      context = "seed=#{seed} iteration=#{iteration}\nsource=#{generated.source.dump}"
+      DeterministicJSON5Fuzz.with_failure_artifact(
+        "category" => "valid",
+        "seed" => seed,
+        "iteration" => iteration,
+        "source" => generated.source
+      ) do
         actual = begin
           JSON5.parse(generated.source, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
         rescue StandardError => error
@@ -352,32 +427,22 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
         end
 
         expect_equivalent(actual, generated.expected, context)
-        observed_features.merge(generated.features)
       end
+      observed_features.merge(generated.features)
     end
 
     missing = REQUIRED_FEATURES - observed_features.to_a
     expect(missing).to be_empty, "configured seeds did not cover features: #{missing.join(", ")}"
-    expect(corpus_digest.hexdigest).to eq(config.fetch("corpus_sha256"))
   end
 
   it "preserves values across syntax-equivalent JSON5 renderings" do
-    random = Random.new(0x51A7E)
-    100.times do |iteration|
-      key = "key#{iteration}"
-      value = Array.new(4) { (0x41 + random.rand(26)).chr }.join
-      escaped_key = "\\u006B#{key.delete_prefix('k')}"
-      hex_value = value.bytes.map { |byte| format("\\x%02X", byte) }.join
-      unicode_value = value.bytes.map { |byte| format("\\u%04X", byte) }.join
-      expected = { key => value }
-      variants = [
-        "{#{key}: '#{value}'}",
-        "/* before */ { '#{key}' /* colon */ : \"#{value}\", } // after",
-        "{#{escaped_key}: '#{hex_value}'}",
-        "{\"#{key}\": \"#{unicode_value}\"}"
-      ]
-
-      variants.each do |source|
+    DeterministicJSON5Fuzz.each_metamorphic do |iteration, variant, source, expected|
+      DeterministicJSON5Fuzz.with_failure_artifact(
+        "category" => "metamorphic",
+        "iteration" => iteration,
+        "variant" => variant,
+        "source" => source
+      ) do
         expect(JSON5.parse(source, diagnostics: :ignore, limits: JSON5::Limits.unbounded))
           .to eq(expected), "iteration=#{iteration} source=#{source.dump}"
       end
@@ -389,16 +454,26 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
     actual_ids = DeterministicJSON5Fuzz::INVALID_MUTATIONS.map(&:id)
     expect(actual_ids).to eq(configured_ids)
 
-    DeterministicJSON5Fuzz::INVALID_MUTATIONS.each do |mutation|
+    DeterministicJSON5Fuzz.each_invalid_mutation do |mutation, mutated|
       context = "mutation=#{mutation.id} template=#{mutation.template.dump}"
-      expect do
-        JSON5.parse(mutation.template, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
-      end.not_to raise_error, context
-
-      mutated = mutation.apply
-      expect do
-        JSON5.parse(mutated, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
-      end.to raise_error(JSON5::Error), "#{context} source=#{mutated.dump}"
+      DeterministicJSON5Fuzz.with_failure_artifact(
+        "category" => "invalid_mutation",
+        "mutation" => mutation.id,
+        "template" => mutation.template,
+        "source_bytes" => mutated.bytes
+      ) do
+        expect do
+          JSON5.parse(mutation.template, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
+        end.not_to raise_error, context
+        expect do
+          JSON5.parse(mutated, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
+        end.to raise_error(JSON5::Error), "#{context} source=#{mutated.dump}"
+      end
     end
+  end
+
+  it "binds every generated and mutated source to the corpus digest" do
+    expect(DeterministicJSON5Fuzz.corpus_sha256)
+      .to eq(DeterministicJSON5Fuzz::CONFIG.fetch("corpus_sha256"))
   end
 end

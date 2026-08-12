@@ -1,0 +1,57 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "rbconfig"
+require "tmpdir"
+require "yaml"
+
+root = File.expand_path("..", __dir__)
+fixture_path = File.join(root, "spec/fixtures/conformance/cases.yml")
+evidence_path = File.join(root, "spec/fixtures/conformance/evidence.yml")
+
+safe_yaml = lambda do |path|
+  YAML.safe_load(
+    File.read(path),
+    permitted_classes: [],
+    permitted_symbols: [],
+    aliases: false,
+    filename: path
+  )
+end
+
+fixtures = safe_yaml.call(fixture_path).fetch("cases")
+evidence_document = safe_yaml.call(evidence_path)
+abort "unsupported conformance evidence version" unless evidence_document.fetch("evidence_version") == 1
+evidence = evidence_document.fetch("examples")
+
+spec_files = (["spec/conformance_spec.rb"] + evidence.map { |entry| entry.fetch("source_file") }).uniq.sort
+missing_files = spec_files.reject { |path| File.file?(File.join(root, path)) }
+abort "conformance spec files are missing: #{missing_files.join(', ')}" unless missing_files.empty?
+
+expected_descriptions = fixtures.map do |fixture|
+  "JSON5 1.0.0 specification-derived conformance fixtures " \
+    "#{fixture.fetch('id')}: #{fixture.fetch('description')}"
+end
+expected_descriptions.concat(evidence.map { |entry| entry.fetch("description") })
+duplicates = expected_descriptions.tally.select { |_description, count| count > 1 }.keys
+abort "duplicate conformance example descriptions: #{duplicates.join(', ')}" unless duplicates.empty?
+
+Dir.mktmpdir("json5-conformance-run-") do |directory|
+  result_path = File.join(directory, "rspec.json")
+  rspec = Gem.bin_path("rspec-core", "rspec")
+  command = [RbConfig.ruby, rspec, *spec_files, "--format", "json", "--out", result_path, "--no-color"]
+  status = system(*command, chdir: root)
+  abort "conformance examples failed" unless status
+  abort "conformance result is missing" unless File.file?(result_path)
+
+  result = JSON.parse(File.read(result_path))
+  examples = result.fetch("examples")
+  descriptions = examples.map { |example| example.fetch("full_description") }
+  counts = descriptions.tally
+  missing = expected_descriptions.reject { |description| counts.fetch(description, 0) == 1 }
+  abort "conformance examples did not execute exactly once: #{missing.join(', ')}" unless missing.empty?
+  abort "conformance result contains failures" unless result.dig("summary", "failure_count") == 0
+
+  puts "conformance execution evidence: #{expected_descriptions.length} required examples passed"
+end

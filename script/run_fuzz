@@ -1,0 +1,33 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "rbconfig"
+require "tmpdir"
+
+root = File.expand_path("..", __dir__)
+spec_path = File.join(root, "spec/fuzz_spec.rb")
+abort "fuzz spec is missing" unless File.file?(spec_path)
+
+expected = [
+  "deterministic JSON5 grammar fuzzing parses reproducible JSON5-feature-rich values",
+  "deterministic JSON5 grammar fuzzing preserves values across syntax-equivalent JSON5 renderings",
+  "deterministic JSON5 grammar fuzzing rejects every single-edit invalid mutation",
+  "deterministic JSON5 grammar fuzzing binds every generated and mutated source to the corpus digest"
+].freeze
+
+Dir.mktmpdir("json5-fuzz-run-") do |directory|
+  result_path = File.join(directory, "rspec.json")
+  rspec = Gem.bin_path("rspec-core", "rspec")
+  command = [RbConfig.ruby, rspec, "spec/fuzz_spec.rb", "--format", "json", "--out", result_path, "--no-color"]
+  status = system(*command, chdir: root)
+  abort "fuzz examples failed" unless status
+  abort "fuzz result is missing" unless File.file?(result_path)
+
+  result = JSON.parse(File.read(result_path))
+  descriptions = result.fetch("examples").map { |example| example.fetch("full_description") }
+  abort "fuzz example set is incomplete" unless descriptions.tally == expected.tally
+  abort "fuzz result contains failures" unless result.dig("summary", "failure_count") == 0
+
+  puts "fuzz execution evidence: #{expected.length} required examples passed"
+end

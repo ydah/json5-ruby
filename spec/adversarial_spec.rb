@@ -157,6 +157,21 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(values.map { |value| value["value"] }).to eq((1..8).to_a)
   end
 
+  it "does not mix concurrent error locations" do
+    sources = (1..16).map { |index| "\n" * index + "{value:}" }
+    errors = sources.map do |source|
+      Thread.new do
+        JSON5.parse(source)
+      rescue JSON5::ParseError => error
+        error
+      end
+    end.map(&:value)
+
+    expect(errors.map(&:line)).to eq((2..17).to_a)
+    expect(errors.map(&:column)).to all(eq(8))
+    expect(errors.map(&:byte_offset)).to eq((1..16).map { |index| index + 7 })
+  end
+
   it "does not intern object keys as symbols" do
     name = "key_#{Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)}"
     value = JSON5.parse("{#{name}: 1}")

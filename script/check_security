@@ -7,15 +7,24 @@ paths = Dir[File.join(root, "{lib,grammar}/**/*.{rb,y}")].reject do |path|
 end
 
 forbidden = {
-  /\b(?:eval|instance_eval|class_eval|module_eval)\s*\(/ => "dynamic evaluation",
+  /\b(?:eval|instance_eval|class_eval|module_eval)\b/ => "dynamic evaluation",
   /\bStringScanner\b/ => "StringScanner",
-  /(?:intern|to_sym)\s*\(\s*[^)]*(?:key|name)/ => "symbolized input key"
+  /\b(?:intern|to_sym)\b/ => "symbol conversion"
+}.freeze
+allowed_symbol_conversions = {
+  "lib/json5/diagnostic.rb" => ["@severity = severity.to_sym"],
+  "lib/json5/document_nodes.rb" => ["@type = type.to_sym"],
+  "lib/json5/number_value.rb" => ["@kind = (kind || classify(@raw)).to_sym"]
 }.freeze
 
 violations = paths.flat_map do |path|
+  relative_path = path.delete_prefix("#{root}/")
   File.readlines(path).each_with_index.filter_map do |line, index|
     match = forbidden.find { |pattern, _label| line.match?(pattern) }
-    "#{path.delete_prefix("#{root}/")}:#{index + 1}: #{match.last}" if match
+    next unless match
+    allowed = match.last == "symbol conversion" &&
+      allowed_symbol_conversions.fetch(relative_path, []).any? { |source| line.include?(source) }
+    "#{relative_path}:#{index + 1}: #{match.last}" unless allowed
   end
 end
 

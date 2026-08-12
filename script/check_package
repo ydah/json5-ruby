@@ -21,12 +21,20 @@ required_files = %w[
   lib/json5/generated_parser.rb
   lib/json5/generated_parser.ibex.json
   tool/sources.yml
+  tool/unicode/UNICODE-LICENSE.txt
   tool/unicode/checksums.txt
 ].freeze
 forbidden_patterns = [
   /(?:^|\/)\.env(?:\.|$)/,
   /(?:^|\/)(?:tmp|coverage|spec|benchmark|\.git|\.github)(?:\/|$)/,
-  /(?:^|\/)tool\/unicode\/UnicodeData-[^\/]+\.txt\z/
+  /(?:^|\/)tool\/unicode\/UnicodeData-[^\/]+\.txt\z/,
+  /(?:^|\/)(?:credentials?|secrets?|private[_-]?key)(?:[._-]|$)/i,
+  /\.(?:pem|p12|pfx|key)\z/i
+].freeze
+secret_content_patterns = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bgh[oprsu]_[A-Za-z0-9_]{20,}\b/
 ].freeze
 
 Dir.mktmpdir("json5-package-check-") do |directory|
@@ -40,6 +48,12 @@ Dir.mktmpdir("json5-package-check-") do |directory|
   abort "gem is missing required files: #{missing.join(', ')}" unless missing.empty?
   forbidden = files.select { |path| forbidden_patterns.any? { |pattern| path.match?(pattern) } }
   abort "gem contains forbidden files: #{forbidden.join(', ')}" unless forbidden.empty?
+  package.extract_files(directory)
+  secret_files = files.select do |path|
+    file_path = File.join(directory, path)
+    File.file?(file_path) && secret_content_patterns.any? { |pattern| File.binread(file_path).match?(pattern) }
+  end
+  abort "gem contains secret-like content: #{secret_files.join(', ')}" unless secret_files.empty?
 
   install_directory = File.join(directory, "gem-home")
   install_command = [

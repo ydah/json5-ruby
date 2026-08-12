@@ -4,7 +4,7 @@ seeds:
   - 1592594996
   - 3735928559
 iterations_per_seed: 80
-corpus_sha256: "b7db13c16ba5832f020903af40b3c9f8ffbfd8af3bbd51994e2d828daaf6bde5"
+corpus_sha256: "52102866735c93ce7a3efbec11b512862c071ea43e2a30728903e4f8e3f0f156"
 max_depth: 4
 max_width: 4
 feature_weights:

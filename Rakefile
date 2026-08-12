@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 require "bundler/gem_tasks"
+require "json"
 require "open3"
 require "rspec/core/rake_task"
 
 RSpec::Core::RakeTask.new(:spec)
 
-RSpec::Core::RakeTask.new(:fuzz) do |task|
-  task.pattern = "spec/fuzz_spec.rb"
+task :fuzz do
+  ruby "script/run_fuzz"
 end
 
 RSpec::Core::RakeTask.new(:adversarial) do |task|
@@ -25,7 +26,8 @@ namespace :generated do
   end
 end
 
-task :conformance => :spec do
+task :conformance do
+  ruby "script/run_conformance"
   ruby "script/check_conformance"
 end
 
@@ -62,9 +64,26 @@ end
 namespace :release do
   desc "Require every release input to be committed"
   task :clean do
-    stdout, stderr, status = Open3.capture3("git", "status", "--porcelain=v1", "--untracked-files=all")
+    root = File.expand_path(__dir__)
+    stdout, stderr, status = Open3.capture3("git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all")
     abort "cannot inspect release worktree:\n#{stderr}" unless status.success?
     abort "release worktree is not clean:\n#{stdout}" unless stdout.empty?
+  end
+
+  desc "Require passing stable-runner benchmark evidence for the exact release commit"
+  task :benchmark do
+    root = File.expand_path(__dir__)
+    evidence_path = ENV["JSON5_BENCHMARK_EVIDENCE"]
+    abort "set JSON5_BENCHMARK_EVIDENCE to the benchmark gate comparison JSON" unless evidence_path
+    report = JSON.parse(File.read(evidence_path))
+    revision, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD")
+    abort "cannot resolve release revision" unless status.success?
+    abort "benchmark gate did not pass" unless report.fetch("status") == "pass"
+    abort "benchmark evidence is for a different revision" unless
+      report.dig("source_revisions", "after") == revision.strip
+    abort "benchmark evidence contains violations" unless report.fetch("violations").empty?
+  rescue JSON::ParserError, KeyError, Errno::ENOENT => error
+    abort "invalid benchmark evidence: #{error.message}"
   end
 
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
@@ -72,6 +91,7 @@ namespace :release do
 end
 
 release_prerequisites = Rake::Task[:release].prerequisites
+release_prerequisites.unshift("release:benchmark") unless release_prerequisites.include?("release:benchmark")
 release_prerequisites.unshift("release:check") unless release_prerequisites.include?("release:check")
 
 task default: :spec

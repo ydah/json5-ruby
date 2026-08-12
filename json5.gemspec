@@ -21,11 +21,12 @@ Gem::Specification.new do |spec|
     "NOTICE",
     "grammar/**/*.y",
     "lib/**/*.rb",
-    "lib/**/*.json",
+    "lib/json5/generated_parser.ibex.json",
     "docs/conformance-matrix.md",
     "docs/conformance-report.md",
     "tool/sources.yml",
     "tool/unicode/README.md",
+    "tool/unicode/UNICODE-LICENSE.txt",
     "tool/unicode/checksums.txt"
   ]
   spec.require_paths = ["lib"]

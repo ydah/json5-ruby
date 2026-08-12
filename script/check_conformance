@@ -12,6 +12,7 @@ unicode_path = File.join(root, "tool/unicode/UnicodeData-3.0.0.txt")
 report_script = File.join(root, "script/update_conformance_report")
 fixture_root = File.join(root, "spec/fixtures/conformance")
 manifest_path = File.join(fixture_root, "cases.yml")
+evidence_path = File.join(fixture_root, "evidence.yml")
 fuzz_path = File.join(fixture_root, "fuzz.yml")
 
 safe_yaml = lambda do |path|
@@ -54,8 +55,26 @@ allowed_assertions = %w[
 allowed_error_classes = %w[encoding lex parse conversion].freeze
 required_provenance = %w[standard version section url basis].freeze
 provenance_contracts = {
-  "JSON5" => { "version" => "1.0.0", "url_prefix" => "https://spec.json5.org/" },
-  "ECMAScript" => { "version" => "5.1", "url_prefix" => "https://262.ecma-international.org/5.1/" }
+  "JSON5" => {
+    "version" => "1.0.0",
+    "sections" => {
+      "Arrays" => "https://spec.json5.org/#arrays",
+      "Comments" => "https://spec.json5.org/#comments",
+      "Identifier Names" => "https://spec.json5.org/#objects",
+      "Identifier Names and JSON5Value" => "https://spec.json5.org/#grammar",
+      "JSON5Text" => "https://spec.json5.org/#grammar",
+      "JSON5Text and Examples" => "https://spec.json5.org/#examples",
+      "JSON5Value" => "https://spec.json5.org/#values",
+      "Numbers" => "https://spec.json5.org/#numbers",
+      "Objects" => "https://spec.json5.org/#objects",
+      "Strings" => "https://spec.json5.org/#strings",
+      "White Space" => "https://spec.json5.org/#white-space"
+    }
+  },
+  "ECMAScript" => {
+    "version" => "5.1",
+    "sections" => { "7.6 Identifier Names" => "https://262.ecma-international.org/5.1/#sec-7.6" }
+  }
 }.freeze
 allowed_bases = %w[derived adapted-example].freeze
 allowed_options = {
@@ -87,7 +106,9 @@ ids = fixtures.map do |fixture|
   contract = provenance_contracts[provenance.fetch("standard")]
   abort "fixture #{id} has unknown provenance standard" unless contract
   abort "fixture #{id} has unsupported provenance version" unless provenance.fetch("version") == contract.fetch("version")
-  abort "fixture #{id} has untrusted provenance URL" unless provenance.fetch("url").start_with?(contract.fetch("url_prefix"))
+  expected_url = contract.fetch("sections")[provenance.fetch("section")]
+  abort "fixture #{id} has unknown provenance section" unless expected_url
+  abort "fixture #{id} has untrusted provenance URL" unless provenance.fetch("url") == expected_url
   abort "fixture #{id} has unknown provenance basis" unless allowed_bases.include?(provenance.fetch("basis"))
 
   if kind == "positive"
@@ -134,6 +155,29 @@ end
 duplicates = ids.tally.select { |_id, count| count > 1 }.keys
 abort "duplicate conformance fixture IDs: #{duplicates.join(", ")}" unless duplicates.empty?
 fixtures_by_id = fixtures.to_h { |fixture| [fixture.fetch("id"), fixture] }
+evidence_document = safe_yaml.call(evidence_path)
+abort "unsupported conformance evidence version" unless evidence_document.fetch("evidence_version") == 1
+evidence = evidence_document.fetch("examples")
+abort "conformance evidence is empty" unless evidence.is_a?(Array) && !evidence.empty?
+evidence_by_id = evidence.to_h do |entry|
+  abort "evidence entry must be a mapping" unless entry.is_a?(Hash)
+  evidence_id = entry.fetch("id")
+  abort "invalid conformance evidence ID #{evidence_id.inspect}" unless evidence_id.is_a?(String) && evidence_id.match?(id_pattern)
+  kind = entry.fetch("kind")
+  abort "evidence #{evidence_id} has invalid kind" unless %w[positive negative].include?(kind)
+  description = entry.fetch("description")
+  abort "evidence #{evidence_id} description is missing" unless description.is_a?(String) && !description.empty?
+  relative_path = entry.fetch("source_file")
+  source_path = File.expand_path(relative_path, root)
+  abort "evidence #{evidence_id} escapes the repository" unless source_path.start_with?("#{root}#{File::SEPARATOR}")
+  abort "evidence #{evidence_id} must reference an RSpec file" unless relative_path.match?(/\Aspec\/.+_spec\.rb\z/)
+  abort "evidence #{evidence_id} source is missing" unless File.file?(source_path)
+  [evidence_id, entry]
+end
+abort "duplicate conformance evidence IDs" unless evidence_by_id.length == evidence.length
+overlapping_ids = fixtures_by_id.keys & evidence_by_id.keys
+abort "fixture and executable evidence IDs overlap: #{overlapping_ids.join(', ')}" unless overlapping_ids.empty?
+all_evidence = fixtures_by_id.merge(evidence_by_id)
 matrix_references = {}
 rows.each do |fields|
   row_id = fields.fetch(1)
@@ -144,13 +188,13 @@ rows.each do |fields|
     end
   end
 end
-fixtures_by_id.each do |id, fixture|
+all_evidence.each do |id, entry|
   reference = matrix_references[id]
-  abort "fixture #{id} is not referenced in a matrix test column" unless reference
-  abort "fixture #{id} is in the wrong matrix column" unless reference.fetch("kind") == fixture.fetch("kind")
+  abort "evidence #{id} is not referenced in a matrix test column" unless reference
+  abort "evidence #{id} is in the wrong matrix column" unless reference.fetch("kind") == entry.fetch("kind")
 end
-unknown_references = matrix_references.keys - fixtures_by_id.keys
-abort "matrix references unknown fixtures: #{unknown_references.join(", ")}" unless unknown_references.empty?
+unknown_references = matrix_references.keys - all_evidence.keys
+abort "matrix references unknown evidence: #{unknown_references.join(", ")}" unless unknown_references.empty?
 fixture_sources = Dir.glob(File.join(fixture_root, "**/*.json5")).sort
 unlisted_sources = fixture_sources - referenced_sources.sort
 abort "conformance sources missing manifest entries: #{unlisted_sources.join(", ")}" unless unlisted_sources.empty?

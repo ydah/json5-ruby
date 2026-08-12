@@ -1,0 +1,70 @@
+evidence_version: 1
+examples:
+  - id: TEXT-EMPTY-001
+    kind: negative
+    source_file: spec/parser_spec.rb
+    description: JSON5.parse translates parser token names into a stable public vocabulary
+  - id: NUMBER-WHITESPACE-001
+    kind: positive
+    source_file: spec/number_spec.rb
+    description: JSON5 number lexing accepts Unicode whitespace after a number
+  - id: STRING-QUOTES-001
+    kind: positive
+    source_file: spec/lexer_spec.rb
+    description: JSON5::Lexer supports JSON5 strings and line continuations
+  - id: NUMBER-SIGNED-001
+    kind: positive
+    source_file: spec/number_spec.rb
+    description: JSON5 number lexing keeps signed special numbers in one token
+  - id: NUMBER-HEX-ROUNDING-001
+    kind: positive
+    source_file: spec/number_spec.rb
+    description: JSON5 number lexing rounds hexadecimal binary64 ties to an even significand
+  - id: OBJECT-GRAMMAR-001
+    kind: positive
+    source_file: spec/parser_spec.rb
+    description: JSON5.parse parses the complete JSON5 value grammar
+  - id: DUP-POLICIES-001
+    kind: positive
+    source_file: spec/api_spec.rb
+    description: JSON5 public API supports all duplicate key policies
+  - id: ENC-INVALID-001
+    kind: negative
+    source_file: spec/lexer_spec.rb
+    description: JSON5::Lexer rejects invalid UTF-8
+  - id: UNICODE-BMP-001
+    kind: positive
+    source_file: spec/unicode_spec.rb
+    description: JSON5::UnicodeTables matches the pinned UnicodeData categories for every BMP code point
+  - id: LIMIT-BOUNDARY-001
+    kind: negative
+    source_file: spec/adversarial_spec.rb
+    description: JSON5 safety boundaries checks every configured limit below, at, above, and without its boundary
+  - id: INPUT-LIMIT-001
+    kind: negative
+    source_file: spec/api_spec.rb
+    description: JSON5 public API loads from an IO and enforces input limits
+  - id: API-OPTIONS-001
+    kind: negative
+    source_file: spec/api_spec.rb
+    description: JSON5 public API validates load and document configuration at the API boundary
+  - id: ERROR-CONTEXT-001
+    kind: negative
+    source_file: spec/adversarial_spec.rb
+    description: JSON5 safety boundaries attaches context to parser and builder errors
+  - id: ERROR-EOF-001
+    kind: negative
+    source_file: spec/adversarial_spec.rb
+    description: JSON5 safety boundaries keeps input error context and valid EOF spans
+  - id: PERF-TOKEN-RETENTION-001
+    kind: negative
+    source_file: spec/adversarial_spec.rb
+    description: JSON5 safety boundaries does not retain literal token context after reduction
+  - id: DOC-LOSSLESS-001
+    kind: positive
+    source_file: spec/document_spec.rb
+    description: JSON5::Document keeps source spans, raw lexemes, and trivia
+  - id: JSON-DIFFERENTIAL-001
+    kind: positive
+    source_file: spec/differential_spec.rb
+    description: strict JSON differential behavior matches Ruby JSON for the strict JSON subset

@@ -83,6 +83,15 @@ jobs:
           ruby-version: '4.0'
           bundler-cache: true
       - run: bundle exec rake fuzz
+        env:
+          JSON5_FUZZ_FAILURE_PATH: fuzz-failure.json
+      - name: Preserve failing fuzz source
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-failure-ruby-4.0
+          path: fuzz-failure.json
+          if-no-files-found: warn
 
   security:
     runs-on: ubuntu-latest

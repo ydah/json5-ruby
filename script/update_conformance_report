@@ -9,6 +9,7 @@ check = ARGV.delete("--check")
 abort "usage: #{$PROGRAM_NAME} [--check]" unless ARGV.empty?
 matrix = File.read(File.join(root, "docs/conformance-matrix.md"))
 manifest_path = File.join(root, "spec/fixtures/conformance/cases.yml")
+evidence_path = File.join(root, "spec/fixtures/conformance/evidence.yml")
 fuzz_path = File.join(root, "spec/fixtures/conformance/fuzz.yml")
 safe_yaml = lambda do |path|
   YAML.safe_load(
@@ -20,6 +21,7 @@ safe_yaml = lambda do |path|
   )
 end
 fixtures = safe_yaml.call(manifest_path).fetch("cases")
+executable_evidence = safe_yaml.call(evidence_path).fetch("examples")
 fixture_kinds = fixtures.map { |fixture| fixture.fetch("kind") }.tally
 diagnostic_count = fixtures.count { |fixture| !fixture.fetch("diagnostics", []).empty? }
 fuzz = safe_yaml.call(fuzz_path)
@@ -61,6 +63,7 @@ report = <<~MARKDOWN
   - Generated automaton conflicts: #{conflict_count}
   - Strict Automaton IR verification: #{verification.fetch("strict") ? verification.fetch("result") : "not strict"}
   - Specification-derived fixtures: #{fixtures.length} (#{fixture_kinds.fetch("positive", 0)} positive, #{fixture_kinds.fetch("negative", 0)} negative, #{diagnostic_count} diagnostic-bearing)
+  - Linked executable evidence examples: #{executable_evidence.length}
   - Deterministic fuzz seeds: #{fuzz_seeds.join(", ")}
   - Deterministic fuzz iterations: #{iterations_per_seed} per seed (#{total_iterations} total)
   - Deterministic fuzz corpus SHA-256: `#{fuzz_digest}`
