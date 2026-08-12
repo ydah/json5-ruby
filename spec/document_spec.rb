@@ -80,6 +80,8 @@ RSpec.describe JSON5::Document do
 
     expect(first.colon_leading_trivia.map(&:kind)).to include(:block_comment)
     expect(first.colon_leading_trivia.map(&:raw).join).to include("before-colon")
+    expect(first.colon_span).to eq(JSON5::ByteSpan.new(22, 23))
+    expect(first.colon_span).to be_frozen
     expect(first.trailing_trivia.map(&:raw).join).to include("after-value")
     expect(second.name.leading_trivia.map(&:raw).join).to include("before-member")
     expect(document.root.trailing_trivia.map(&:raw).join).to include("before-close")
@@ -135,11 +137,9 @@ RSpec.describe JSON5::Document do
     expected = lexer_tokens(source, preserve_trivia: true)
       .flat_map(&:leading_trivia)
       .map { |trivia| trivia_signature(trivia) }
-      .uniq
       .sort_by { |kind, start_byte, end_byte, _raw| [start_byte, end_byte, kind.to_s] }
     actual = exposed_trivia(JSON5.parse_document(source))
       .map { |trivia| trivia_signature(trivia) }
-      .uniq
       .sort_by { |kind, start_byte, end_byte, _raw| [start_byte, end_byte, kind.to_s] }
 
     expect(actual).to eq(expected)
@@ -208,5 +208,14 @@ RSpec.describe JSON5::Document do
     expect(nodes).to all(be_frozen)
     expect(document.root.elements).to be_frozen
     expect(document.root.elements.first.members).to be_frozen
+  end
+
+  it "owns strings reachable through diagnostics" do
+    filename = String.new("before.json5")
+    document = JSON5.parse_document("'\u2028'", filename: filename, diagnostics: [])
+
+    filename.replace("after.json5")
+    expect(document.diagnostics.first.filename).to eq("before.json5")
+    expect(document.diagnostics.first.filename).to be_frozen
   end
 end

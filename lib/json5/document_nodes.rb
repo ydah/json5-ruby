@@ -62,13 +62,14 @@ module JSON5
   end
 
   class MemberNode < Node
-    attr_reader :name, :value, :colon_start_byte, :colon_end_byte, :colon_leading_trivia
+    attr_reader :name, :value, :colon_span, :colon_start_byte, :colon_end_byte, :colon_leading_trivia
 
     def initialize(name:, value:, colon_start_byte:, colon_end_byte:, colon_leading_trivia: [], **attributes)
       @name = name
       @value = value
       @colon_start_byte = colon_start_byte
       @colon_end_byte = colon_end_byte
+      @colon_span = ByteSpan.new(colon_start_byte, colon_end_byte)
       @colon_leading_trivia = colon_leading_trivia.dup.freeze
       super(type: :member, **attributes)
     end

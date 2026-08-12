@@ -67,7 +67,6 @@ module JSON5
             source: @source,
             start_byte: name.start_byte,
             end_byte: value.end_byte,
-            leading_trivia: name.leading_trivia,
             trailing_trivia: member_trailing_trivia,
             colon_leading_trivia: colon.leading_trivia
           )

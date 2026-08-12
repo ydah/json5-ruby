@@ -9,9 +9,9 @@ module JSON5
                    byte_offset: nil, end_byte_offset: nil, line: nil,
                    column: nil)
       @severity = severity.to_sym
-      @code = code.to_s.freeze
-      @message = message.to_s.freeze
-      @filename = filename
+      @code = code.to_s.dup.freeze
+      @message = message.to_s.dup.freeze
+      @filename = filename.nil? ? nil : filename.to_s.dup.freeze
       @byte_offset = byte_offset
       @end_byte_offset = end_byte_offset
       @line = line
