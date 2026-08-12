@@ -2,7 +2,7 @@
   "ibex_ir": "automaton",
   "schema_version": 1,
   "algorithm": "lalr1",
-  "grammar_digest": "sha256:da70be10cf7d96f38055ef22041902e6af0a1c4b9dfdf798aa7ebd8421bd5362",
+  "grammar_digest": "sha256:b75f76fb893a66d6c5126b29566c483f76a75354a5ecf7f4407857e9c915dab2",
   "grammar": {
     "ibex_ir": "grammar",
     "schema_version": 1,
@@ -40,7 +40,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -53,7 +53,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -66,7 +66,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -79,7 +79,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -92,7 +92,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -105,7 +105,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -118,7 +118,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -131,7 +131,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 2,
           "column": 1
         },
@@ -144,7 +144,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 6,
           "column": 3
         },
@@ -157,7 +157,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 9,
           "column": 3
         },
@@ -170,7 +170,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 20,
           "column": 3
         },
@@ -183,7 +183,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 25,
           "column": 3
         },
@@ -196,7 +196,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 29,
           "column": 3
         },
@@ -209,7 +209,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 32,
           "column": 3
         },
@@ -222,7 +222,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 41,
           "column": 3
         },
@@ -235,7 +235,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 46,
           "column": 3
         },
@@ -248,7 +248,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 21,
           "column": 7
         },
@@ -261,7 +261,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 21,
           "column": 11
         },
@@ -274,7 +274,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 23,
           "column": 19
         },
@@ -287,7 +287,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 30,
           "column": 19
         },
@@ -300,7 +300,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 42,
           "column": 7
         },
@@ -313,7 +313,7 @@
         "reserved": false,
         "prec": null,
         "loc": {
-          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "file": "grammar/json5.y",
           "line": 42,
           "column": 11
         },
@@ -330,7 +330,7 @@
         "action": {
           "code": " result = val[0] ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 7,
             "column": 13
           },
@@ -342,7 +342,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 7,
             "column": 7
           }
@@ -363,7 +363,7 @@
         "action": {
           "code": " result = val[0] ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 10,
             "column": 14
           },
@@ -375,7 +375,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 10,
             "column": 7
           }
@@ -396,7 +396,7 @@
         "action": {
           "code": " result = val[0] ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 11,
             "column": 13
           },
@@ -408,7 +408,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 11,
             "column": 7
           }
@@ -429,7 +429,7 @@
         "action": {
           "code": " result = @builder.string(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 12,
             "column": 14
           },
@@ -441,7 +441,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 12,
             "column": 7
           }
@@ -462,7 +462,7 @@
         "action": {
           "code": " result = @builder.number(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 13,
             "column": 14
           },
@@ -474,7 +474,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 13,
             "column": 7
           }
@@ -495,7 +495,7 @@
         "action": {
           "code": " result = true ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 14,
             "column": 12
           },
@@ -507,7 +507,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 14,
             "column": 7
           }
@@ -528,7 +528,7 @@
         "action": {
           "code": " result = false ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 15,
             "column": 13
           },
@@ -540,7 +540,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 15,
             "column": 7
           }
@@ -561,7 +561,7 @@
         "action": {
           "code": " result = nil ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 16,
             "column": 12
           },
@@ -573,7 +573,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 16,
             "column": 7
           }
@@ -594,7 +594,7 @@
         "action": {
           "code": " result = @builder.number(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 17,
             "column": 16
           },
@@ -606,7 +606,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 17,
             "column": 7
           }
@@ -627,7 +627,7 @@
         "action": {
           "code": " result = @builder.number(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 18,
             "column": 11
           },
@@ -639,7 +639,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 18,
             "column": 7
           }
@@ -661,7 +661,7 @@
         "action": {
           "code": " result = @builder.object([]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 21,
             "column": 15
           },
@@ -673,7 +673,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 21,
             "column": 7
           }
@@ -696,7 +696,7 @@
         "action": {
           "code": " result = @builder.object(val[1]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 22,
             "column": 23
           },
@@ -708,7 +708,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 22,
             "column": 7
           }
@@ -732,7 +732,7 @@
         "action": {
           "code": " result = @builder.object(val[1]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 23,
             "column": 27
           },
@@ -744,7 +744,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 23,
             "column": 7
           }
@@ -765,7 +765,7 @@
         "action": {
           "code": " result = @builder.member_list(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 26,
             "column": 14
           },
@@ -777,7 +777,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 26,
             "column": 7
           }
@@ -800,7 +800,7 @@
         "action": {
           "code": " result = @builder.append_member(val[0], val[2]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 27,
             "column": 26
           },
@@ -812,7 +812,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 27,
             "column": 7
           }
@@ -835,7 +835,7 @@
         "action": {
           "code": " result = [val[0], val[2]] ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 30,
             "column": 29
           },
@@ -847,7 +847,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 30,
             "column": 7
           }
@@ -868,7 +868,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 33,
             "column": 14
           },
@@ -880,7 +880,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 33,
             "column": 7
           }
@@ -901,7 +901,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 34,
             "column": 23
           },
@@ -913,7 +913,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 34,
             "column": 7
           }
@@ -934,7 +934,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 35,
             "column": 12
           },
@@ -946,7 +946,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 35,
             "column": 7
           }
@@ -967,7 +967,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 36,
             "column": 13
           },
@@ -979,7 +979,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 36,
             "column": 7
           }
@@ -1000,7 +1000,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 37,
             "column": 12
           },
@@ -1012,7 +1012,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 37,
             "column": 7
           }
@@ -1033,7 +1033,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 38,
             "column": 16
           },
@@ -1045,7 +1045,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 38,
             "column": 7
           }
@@ -1066,7 +1066,7 @@
         "action": {
           "code": " result = @builder.member_name(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 39,
             "column": 11
           },
@@ -1078,7 +1078,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 39,
             "column": 7
           }
@@ -1100,7 +1100,7 @@
         "action": {
           "code": " result = @builder.array([]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 42,
             "column": 15
           },
@@ -1112,7 +1112,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 42,
             "column": 7
           }
@@ -1135,7 +1135,7 @@
         "action": {
           "code": " result = @builder.array(val[1]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 43,
             "column": 24
           },
@@ -1147,7 +1147,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 43,
             "column": 7
           }
@@ -1171,7 +1171,7 @@
         "action": {
           "code": " result = @builder.array(val[1]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 44,
             "column": 28
           },
@@ -1183,7 +1183,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 44,
             "column": 7
           }
@@ -1204,7 +1204,7 @@
         "action": {
           "code": " result = @builder.element_list(val[0]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 47,
             "column": 13
           },
@@ -1216,7 +1216,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 47,
             "column": 7
           }
@@ -1239,7 +1239,7 @@
         "action": {
           "code": " result = @builder.append_element(val[0], val[2]) ",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 48,
             "column": 26
           },
@@ -1251,7 +1251,7 @@
         "origin": {
           "kind": "user",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 48,
             "column": 7
           }
@@ -1266,7 +1266,7 @@
     ],
     "user_code": {
       "header": "",
-      "inner": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+      "inner": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
       "footer": ""
     },
     "conversions": {},
@@ -1274,9 +1274,9 @@
     "user_code_chunks": {
       "inner": [
         {
-          "code": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+          "code": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "file": "grammar/json5.y",
             "line": 51,
             "column": 1
           }
@@ -1286,16 +1286,16 @@
         {
           "code": "",
           "loc": {
-            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
-            "line": 68,
+            "file": "grammar/json5.y",
+            "line": 69,
             "column": 1
           }
         }
       ]
     },
     "source_provenance": {
-      "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
-      "root": "/Users/yudai.takada/ydah/json5/grammar",
+      "file": "grammar/json5.y",
+      "root": "grammar",
       "byte_span": null
     },
     "parser_contract": {

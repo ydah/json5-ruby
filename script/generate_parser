@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "generated_artifacts"
 
 root = File.expand_path("..", __dir__)
 grammar = "grammar/json5.y"
@@ -27,4 +28,14 @@ Dir.chdir(root) do
   File.open(verification, "w") { |file| run.call("verify", "--strict", "--format=json", automaton, out: file) }
   File.open(metrics, "w") { |file| run.call("metrics", "--algorithm=lalr", "--format=json", grammar, out: file) }
   run.call("--warnings=all,error", "--algorithm=lalr", "-E", "-F", "--manifest=#{manifest}", "-o", parser, grammar)
+
+  parser_source = GeneratedArtifacts.canonicalize(File.read(parser), root: root)
+  GeneratedArtifacts.write_canonical(parser, parser_source)
+  GeneratedArtifacts.write_canonical(
+    manifest,
+    GeneratedArtifacts.canonicalize_manifest(File.read(manifest), root: root, parser_source: parser_source)
+  )
+  [automaton, verification, metrics].each do |path|
+    GeneratedArtifacts.write_canonical(path, GeneratedArtifacts.canonicalize(File.read(path), root: root))
+  end
 end

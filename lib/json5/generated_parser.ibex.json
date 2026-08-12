@@ -2,13 +2,13 @@
   "ibex_manifest": "generation",
   "schema_version": 1,
   "input": {
-    "root": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
-    "sha256": "41c04ce541c7130aab1cd34b2b7b3bc43676f33f30bac19d998982c152d99102",
+    "root": "grammar/json5.y",
+    "sha256": "a8bf5904de3fe22001da8eb77a70b714227d4a5349931ce4cd6c99a6d2813810",
     "files": [
       {
-        "path": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
-        "sha256": "327dc459141d60941ef83b4c25d1ee6282df75dd821331732ddc280e3acaa21e",
-        "bytesize": 1903
+        "path": "grammar/json5.y",
+        "sha256": "397ef881883520c3aa67574bcf6c38cc56354da539ca923e5d84c2d9d89ab400",
+        "bytesize": 1935
       }
     ]
   },
@@ -161,7 +161,7 @@
     "emit": "ruby",
     "frozen": true,
     "grammar_ir": {
-      "digest": "sha256:da70be10cf7d96f38055ef22041902e6af0a1c4b9dfdf798aa7ebd8421bd5362",
+      "digest": "sha256:b75f76fb893a66d6c5126b29566c483f76a75354a5ecf7f4407857e9c915dab2",
       "parser_contract": {
         "algorithm": {
           "explicit": false,
@@ -188,9 +188,9 @@
   "artifacts": [
     {
       "kind": "parser",
-      "path": "/Users/yudai.takada/ydah/json5/lib/json5/generated_parser.rb",
-      "sha256": "0c723618f9726309cc83e7947d2ce210cb9f00ba2f85011c29d28e64d8f77c12",
-      "bytesize": 393909
+      "path": "lib/json5/generated_parser.rb",
+      "sha256": "96ee043cb1f683a10962cea1d78c7e33be621df885df93d8b6b2f5b7a16f2953",
+      "bytesize": 393043
     }
   ]
 }

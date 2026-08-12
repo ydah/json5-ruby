@@ -1,18 +1,36 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "tmpdir"
+require_relative "generated_artifacts"
+
 root = File.expand_path("..", __dir__)
-at_exit do
-  Dir[File.join(root, "lib/json5/.ibex-generation-*.lock")].each { |path| File.delete(path) }
+grammar = File.join(root, "grammar/json5.y")
+expected_parser = File.join(root, "lib/json5/generated_parser.rb")
+expected_manifest = File.join(root, "lib/json5/generated_parser.ibex.json")
+
+Dir.mktmpdir("json5-generated-check-") do |directory|
+  parser = File.join(directory, "generated_parser.rb")
+  manifest = File.join(directory, "generated_parser.ibex.json")
+  command = [
+    "bundle", "exec", "ibex",
+    "--warnings=all,error",
+    "--algorithm=lalr",
+    "-E", "-F",
+    "--manifest=#{manifest}",
+    "-o", parser,
+    grammar
+  ]
+  Dir.chdir(root) { abort "generated parser is stale" unless system(*command) }
+
+  replacements = {
+    File.expand_path(parser) => "lib/json5/generated_parser.rb",
+    File.expand_path(manifest) => "lib/json5/generated_parser.ibex.json"
+  }
+  parser_source = GeneratedArtifacts.canonicalize(File.read(parser), root: root, replacements: replacements)
+  manifest_source = GeneratedArtifacts.canonicalize_manifest(
+    File.read(manifest), root: root, parser_source: parser_source, replacements: replacements
+  )
+  abort "generated parser is stale" unless parser_source == File.read(expected_parser)
+  abort "generated parser manifest is stale" unless manifest_source == File.read(expected_manifest)
 end
-command = [
-  "bundle", "exec", "ibex",
-  "--warnings=all,error",
-  "--algorithm=lalr",
-  "-E", "-F",
-  "--manifest=lib/json5/generated_parser.ibex.json",
-  "--check",
-  "-o", "lib/json5/generated_parser.rb",
-  "grammar/json5.y"
-]
-Dir.chdir(root) { abort "generated parser is stale" unless system(*command) }
