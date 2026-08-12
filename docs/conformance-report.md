@@ -5,6 +5,7 @@ Generated from `docs/conformance-matrix.md`.
 - JSON5 specification: 1.0.0 (`36f9418ed339580e362eb370fd084a235e361b8e`)
 - ECMAScript lexical baseline: 5.1 / Unicode 3.0.0
 - Ibex: 0.3.0, embedded Pure Ruby parser
+- Supported Ruby CI matrix: 3.2, 3.3, 3.4, 4.0
 - Matrix rows: 24
 - Covered: 24
 - Planned: 0
@@ -12,7 +13,11 @@ Generated from `docs/conformance-matrix.md`.
 - Generated automaton conflicts: 0
 - Strict Automaton IR verification: valid
 - Deterministic fuzz seed: 12648430
+- Source provenance: `tool/sources.yml`; pinned Unicode SHA-256 verified
+- Official JSON5 corpus: not vendored; coverage is specification-derived
+- External differential: not used as the conformance oracle
+- Performance baseline: `benchmark/results/baseline.json`
 
 The report is evidence for the repository's current test suite. Performance
-results remain machine-specific and are recorded separately under
-`benchmark/`.
+results remain machine-specific. The matrix does not by itself constitute a
+claim that every third-party corpus or extension is supported.

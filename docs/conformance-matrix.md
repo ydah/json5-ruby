@@ -3,29 +3,29 @@
 The matrix tracks the behavior required by the JSON5 1.0.0 specification and the
 ECMAScript 5.1 lexical rules used by it.
 
-| ID | Requirement | Positive coverage | Negative coverage | Status |
-|---|---|---|---|---|
-| TEXT-001 | one top-level value is required | parser specs | parser specs | covered |
-| TEXT-002 | trailing tokens are rejected | - | parser specs | covered |
-| WS-001 | JSON5 whitespace and BOM are accepted | lexer specs | - | covered |
-| WS-002 | Unicode whitespace is accepted after numeric tokens | number specs | - | covered |
-| COMMENT-001 | line and block comments are trivia | lexer specs | - | covered |
-| COMMENT-002 | unterminated block comments fail | - | lexer specs | covered |
-| IDENT-001 | ASCII IdentifierName keys | lexer specs | - | covered |
-| IDENT-002 | escaped identifiers validate start/part classes | lexer specs | lexer specs | covered |
-| STRING-001 | single and double quoted strings | lexer specs | - | covered |
-| STRING-002 | escapes and line continuation | lexer specs | lexer specs | covered |
-| STRING-003 | U+2028/U+2029 diagnostics | lexer specs | - | covered |
-| NUMBER-001 | decimal, hexadecimal and special numbers | number specs | - | covered |
-| NUMBER-002 | malformed numbers and leading zeroes fail | - | number specs | covered |
-| NUMBER-003 | signed special numbers are atomic | number specs | number specs | covered |
-| NUMBER-004 | hexadecimal float conversion is bounded and correctly rounded | number specs | - | covered |
-| OBJECT-001 | objects, keys and trailing comma | parser specs | parser specs | covered |
-| ARRAY-001 | arrays and trailing comma | parser specs | parser specs | covered |
-| DUP-001 | duplicate key policies | API specs | API specs | covered |
-| ENC-001 | invalid UTF-8 is rejected | - | lexer specs | covered |
-| UNICODE-001 | pinned Unicode 3.0.0 predicates match every BMP code point | unicode specs | unicode specs | covered |
-| LIMIT-001 | configured limits fail early | - | API specs | covered |
-| INPUT-001 | load enforces limits even when a reader ignores chunk size | - | API specs | covered |
-| ERROR-001 | parser and builder errors expose source context | - | adversarial specs | covered |
-| DOC-001 | lossless document spans and trivia | document specs | - | covered |
+| ID | Spec section | Requirement | Positive tests | Negative tests | Implementation | Status |
+|---|---|---|---|---|---|---|
+| TEXT-001 | JSON5Text | one top-level value is required | parser specs | parser specs | `grammar/json5.y` | covered |
+| TEXT-002 | JSON5Text | trailing tokens are rejected | - | parser specs | `lib/json5/parser.rb` | covered |
+| WS-001 | Whitespace | JSON5 whitespace and BOM are accepted | lexer specs | - | `lib/json5/lexer.rb` | covered |
+| WS-002 | Whitespace / Number | Unicode whitespace is accepted after numeric tokens | number specs | - | `lib/json5/lexer.rb` | covered |
+| COMMENT-001 | Comments | line and block comments are trivia | lexer specs | - | `lib/json5/lexer.rb` | covered |
+| COMMENT-002 | Comments | unterminated block comments fail | - | lexer specs | `lib/json5/lexer.rb` | covered |
+| IDENT-001 | IdentifierName | ASCII IdentifierName keys | lexer specs | - | `lib/json5/lexer.rb` | covered |
+| IDENT-002 | IdentifierName | escaped identifiers validate start/part classes | lexer specs | lexer specs | `lib/json5/unicode_tables.rb` | covered |
+| STRING-001 | StringLiteral | single and double quoted strings | lexer specs | - | `lib/json5/lexer.rb` | covered |
+| STRING-002 | EscapeSequence | escapes and line continuation | lexer specs | lexer specs | `lib/json5/lexer.rb` | covered |
+| STRING-003 | StringLiteral | U+2028/U+2029 diagnostics | lexer specs | - | `lib/json5/diagnostic.rb` | covered |
+| NUMBER-001 | NumericLiteral | decimal, hexadecimal and special numbers | number specs | - | `lib/json5/lexer.rb` | covered |
+| NUMBER-002 | NumericLiteral | malformed numbers and leading zeroes fail | - | number specs | `lib/json5/lexer.rb` | covered |
+| NUMBER-003 | NumericLiteral | signed special numbers are atomic | number specs | number specs | `lib/json5/lexer.rb` | covered |
+| NUMBER-004 | NumericLiteral / binary64 | hexadecimal float conversion is bounded and correctly rounded | number specs | - | `lib/json5/number_value.rb` | covered |
+| OBJECT-001 | JSON5Member / JSON5Object | objects, keys and trailing comma | parser specs | parser specs | `grammar/json5.y` | covered |
+| ARRAY-001 | JSON5Array | arrays and trailing comma | parser specs | parser specs | `grammar/json5.y` | covered |
+| DUP-001 | API duplicate policy | duplicate key policies | API specs | API specs | `lib/json5/ruby_value_builder.rb` | covered |
+| ENC-001 | Input encoding | invalid UTF-8 is rejected | - | lexer specs | `lib/json5/input.rb` | covered |
+| UNICODE-001 | ECMAScript 5.1 IdentifierName | pinned Unicode 3.0.0 predicates match every BMP code point | unicode specs | unicode specs | `lib/json5/unicode_tables.rb` | covered |
+| LIMIT-001 | API limits | configured limits fail early | - | API specs | `lib/json5/limits.rb` | covered |
+| INPUT-001 | API load | load enforces limits even when a reader ignores chunk size | - | API specs | `lib/json5/parser.rb` | covered |
+| ERROR-001 | Error model | parser and builder errors expose source context | - | adversarial specs | `lib/json5/errors.rb` | covered |
+| DOC-001 | Document mode | lossless document spans and trivia | document specs | - | `lib/json5/document_parser.rb` | covered |

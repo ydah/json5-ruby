@@ -77,6 +77,8 @@ map and the design/work-plan documents under `.idea/` for the implementation
 boundary and release checklist.
 
 Security issues should be reported privately as described in [SECURITY.md](SECURITY.md).
+Conformance scope and known limitations are recorded in
+[docs/conformance-report.md](docs/conformance-report.md).
 
 ## Compatibility
 
