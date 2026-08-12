@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "digest"
 require "optparse"
 require "rbconfig"
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
@@ -33,7 +34,8 @@ end
 result = {
   ruby: RUBY_DESCRIPTION,
   engine: RbConfig::CONFIG["ruby_version"],
-  fixture: options[:fixture],
+  fixture: File.basename(options[:fixture]),
+  fixture_sha256: Digest::SHA256.hexdigest(source),
   bytes: source.bytesize,
   iterations: options[:iterations],
   samples_seconds: samples,

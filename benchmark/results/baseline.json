@@ -1,0 +1,26 @@
+{
+  "ruby": "ruby 4.0.0 (2025-12-25 revision 553f1675f3) +PRISM [arm64-darwin24]",
+  "engine": "4.0.0",
+  "fixture": "sample.json5",
+  "fixture_sha256": "ce9d2da657189c56a1eb01ab4c921bf95b21c30a60df73aa4f6c635c8d279281",
+  "bytes": 72,
+  "iterations": 5,
+  "samples_seconds": [
+    0.00017100002150982618,
+    0.00014600000577047467,
+    0.0001440000196453184,
+    0.000155999994603917,
+    0.00014399999054148793
+  ],
+  "median_seconds": 0.00014600000577047467,
+  "p95_seconds": 0.00017100002150982618,
+  "allocated_objects": [
+    684,
+    670,
+    670,
+    670,
+    670
+  ],
+  "median_allocated_objects": 670,
+  "checksum": 2469663821136607249
+}
