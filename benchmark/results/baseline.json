@@ -9,6 +9,10 @@
   "hostname": "yudai.takada",
   "compiler": "Apple clang version 17.0.0 (clang-1700.4.4.1)",
   "yjit": false,
+  "sandbox": {
+    "type": "none",
+    "version": "none"
+  },
   "environment": {
     "json5_benchmark_profile": "default",
     "malloc_conf": "",

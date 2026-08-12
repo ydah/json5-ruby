@@ -8,7 +8,7 @@ class ComparisonError < StandardError; end
 
 COMPARABLE_METADATA = %w[
   fixture mode fixture_sha256 bytes ruby engine platform host_os host_cpu cpu_model hostname
-  compiler yjit environment iterations warmup batch processed_bytes_per_sample checksum
+  compiler yjit sandbox environment iterations warmup batch processed_bytes_per_sample checksum
 ].freeze
 PERCENT_EPSILON = 1e-9
 
@@ -57,6 +57,11 @@ def load_result(path, label)
   end
   unless result["yjit"] == true || result["yjit"] == false
     raise ComparisonError, "#{label}.yjit must be true or false"
+  end
+  sandbox = result["sandbox"]
+  unless sandbox.is_a?(Hash) && sandbox.keys.sort == %w[type version] &&
+      sandbox.values.all? { |value| value.is_a?(String) && !value.empty? }
+    raise ComparisonError, "#{label}.sandbox must contain non-empty type and version strings"
   end
   environment = result["environment"]
   required_environment = %w[json5_benchmark_profile malloc_conf rubyopt]

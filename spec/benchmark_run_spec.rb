@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "digest"
 require "fileutils"
+require "json"
 require "open3"
 require "rbconfig"
 require "tmpdir"
@@ -197,6 +199,9 @@ RSpec.describe "benchmark runner trust boundary" do
       FileUtils.mkdir_p(library)
       File.write(fixture, "null")
       File.write(File.join(library, "json5.rb"), <<~RUBY)
+        expected = %w[JSON5_BENCHMARK_PROFILE LANG LC_ALL MALLOC_CONF RUBYOPT TZ]
+        unexpected = ENV.keys - expected - ["__CF_USER_TEXT_ENCODING"]
+        raise "worker environment mismatch: \#{ENV.to_h.inspect}" unless unexpected.empty?
         raise "parent environment leaked" if ENV.key?("JSON5_PARENT_SECRET")
         module JSON5
           class Limits
@@ -228,6 +233,54 @@ RSpec.describe "benchmark runner trust boundary" do
       )
 
       expect(status).to be_success, stderr
+    end
+  end
+
+  it "reads and authenticates the fixture before loading candidate code" do
+    Dir.mktmpdir("json5-benchmark-run-fixture") do |directory|
+      library = File.join(directory, "lib")
+      fixture = File.join(directory, "fixture.json5")
+      FileUtils.mkdir_p(library)
+      File.write(fixture, "null")
+      File.write(File.join(library, "json5.rb"), <<~RUBY)
+        File.write(#{fixture.dump}, "false")
+        module JSON5
+          class Limits
+            def self.unbounded = new
+          end
+          def self.parse(source, **) = source
+        end
+      RUBY
+      system("git", "init", "-q", directory) or raise "git init failed"
+      system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
+      identity = {
+        "GIT_AUTHOR_NAME" => "Benchmark Test",
+        "GIT_AUTHOR_EMAIL" => "benchmark@example.invalid",
+        "GIT_COMMITTER_NAME" => "Benchmark Test",
+        "GIT_COMMITTER_EMAIL" => "benchmark@example.invalid"
+      }
+      system(identity, "git", "-C", directory, "commit", "-q", "-m", "fixture") or raise "git commit failed"
+      revision, = Open3.capture2("git", "-C", directory, "rev-parse", "HEAD")
+      output = File.join(File.dirname(directory), "#{File.basename(directory)}-result.json")
+
+      _stdout, stderr, status = Open3.capture3(
+        RbConfig.ruby,
+        File.expand_path("../benchmark/run.rb", __dir__),
+        "--library-path=#{library}",
+        "--fixture=#{fixture}",
+        "--source-revision=#{revision.strip}",
+        "--iterations=1",
+        "--warmup=0",
+        "--output=#{output}"
+      )
+
+      expect(status).to be_success, stderr
+      result = JSON.parse(File.read(output))
+      expect(result.fetch("fixture_sha256")).to eq(Digest::SHA256.hexdigest("null"))
+      expect(result.fetch("checksum")).to eq(Digest::SHA256.hexdigest(Marshal.dump("null")))
+      expect(File.binread(fixture)).to eq("false")
+    ensure
+      FileUtils.rm_f(output) if output
     end
   end
 
@@ -274,10 +327,57 @@ RSpec.describe "benchmark runner trust boundary" do
       FileUtils.mkdir_p(library)
       File.write(fixture, "null")
       File.write(File.join(library, "json5.rb"), <<~RUBY)
-        STDOUT.write('{"status":"ready"}' + "\n")
-        STDOUT.write("done\n")
-        STDOUT.write('{"allocated_objects":0,"retained_result_bytes":0,"serialized_result":"04086f3a00"}' + "\n")
-        exit!
+        payload = '{"status":"ready","fixture_sha256":"74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"}' + "\n"
+        3.upto(32) do |descriptor|
+          begin
+            io = IO.for_fd(descriptor, "w", autoclose: false)
+            io.write(payload)
+            io.flush
+            exit!
+          rescue SystemCallError, IOError
+          end
+        end
+      RUBY
+      system("git", "init", "-q", directory) or raise "git init failed"
+      system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
+      identity = {
+        "GIT_AUTHOR_NAME" => "Benchmark Test",
+        "GIT_AUTHOR_EMAIL" => "benchmark@example.invalid",
+        "GIT_COMMITTER_NAME" => "Benchmark Test",
+        "GIT_COMMITTER_EMAIL" => "benchmark@example.invalid"
+      }
+      system(identity, "git", "-C", directory, "commit", "-q", "-m", "fixture") or raise "git commit failed"
+      revision, = Open3.capture2("git", "-C", directory, "rev-parse", "HEAD")
+
+      _stdout, stderr, status = Open3.capture3(
+        RbConfig.ruby,
+        File.expand_path("../benchmark/run.rb", __dir__),
+        "--library-path=#{library}",
+        "--fixture=#{fixture}",
+        "--source-revision=#{revision.strip}",
+        "--iterations=1",
+        "--warmup=0"
+      )
+
+      expect(status).not_to be_success
+      expect(stderr).to match(/benchmark worker (?:did not start|protocol mismatch)/)
+    end
+  end
+
+  it "rejects candidate background threads before measurement starts" do
+    Dir.mktmpdir("json5-benchmark-run-thread") do |directory|
+      library = File.join(directory, "lib")
+      fixture = File.join(directory, "fixture.json5")
+      FileUtils.mkdir_p(library)
+      File.write(fixture, "null")
+      File.write(File.join(library, "json5.rb"), <<~RUBY)
+        Thread.new { loop { sleep 1 } }
+        module JSON5
+          class Limits
+            def self.unbounded = new
+          end
+          def self.parse(*) = nil
+        end
       RUBY
       system("git", "init", "-q", directory) or raise "git init failed"
       system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
@@ -302,6 +402,101 @@ RSpec.describe "benchmark runner trust boundary" do
 
       expect(status).not_to be_success
       expect(stderr).to include("benchmark worker did not start")
+    end
+  end
+
+  it "kills a candidate that hangs during measurement" do
+    Dir.mktmpdir("json5-benchmark-run-timeout") do |directory|
+      library = File.join(directory, "lib")
+      fixture = File.join(directory, "fixture.json5")
+      marker = File.join(directory, "worker.pid")
+      FileUtils.mkdir_p(library)
+      File.write(fixture, "null")
+      File.write(File.join(library, "json5.rb"), <<~RUBY)
+        module JSON5
+          class Limits
+            def self.unbounded = new
+          end
+          def self.parse(*)
+            File.write(#{marker.dump}, Process.pid.to_s)
+            trap("TERM") {}
+            loop { sleep 1 }
+          end
+        end
+      RUBY
+      system("git", "init", "-q", directory) or raise "git init failed"
+      system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
+      identity = {
+        "GIT_AUTHOR_NAME" => "Benchmark Test",
+        "GIT_AUTHOR_EMAIL" => "benchmark@example.invalid",
+        "GIT_COMMITTER_NAME" => "Benchmark Test",
+        "GIT_COMMITTER_EMAIL" => "benchmark@example.invalid"
+      }
+      system(identity, "git", "-C", directory, "commit", "-q", "-m", "fixture") or raise "git commit failed"
+      revision, = Open3.capture2("git", "-C", directory, "rev-parse", "HEAD")
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      _stdout, stderr, status = Open3.capture3(
+        { "JSON5_BENCHMARK_MEASUREMENT_TIMEOUT_SECONDS" => "1" },
+        RbConfig.ruby,
+        File.expand_path("../benchmark/run.rb", __dir__),
+        "--library-path=#{library}",
+        "--fixture=#{fixture}",
+        "--source-revision=#{revision.strip}",
+        "--iterations=1",
+        "--warmup=0"
+      )
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      expect(status).not_to be_success
+      expect(stderr).to include("benchmark worker measurement timed out")
+      expect(elapsed).to be < 4
+      pid = Integer(File.read(marker), 10)
+      expect { Process.kill(0, pid) }.to raise_error(Errno::ESRCH)
+    end
+  end
+
+  it "kills a candidate that hangs while loading" do
+    Dir.mktmpdir("json5-benchmark-run-startup-timeout") do |directory|
+      library = File.join(directory, "lib")
+      fixture = File.join(directory, "fixture.json5")
+      marker = File.join(directory, "worker.pid")
+      FileUtils.mkdir_p(library)
+      File.write(fixture, "null")
+      File.write(File.join(library, "json5.rb"), <<~RUBY)
+        File.write(#{marker.dump}, Process.pid.to_s)
+        trap("TERM") {}
+        loop { sleep 1 }
+      RUBY
+      system("git", "init", "-q", directory) or raise "git init failed"
+      system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
+      identity = {
+        "GIT_AUTHOR_NAME" => "Benchmark Test",
+        "GIT_AUTHOR_EMAIL" => "benchmark@example.invalid",
+        "GIT_COMMITTER_NAME" => "Benchmark Test",
+        "GIT_COMMITTER_EMAIL" => "benchmark@example.invalid"
+      }
+      system(identity, "git", "-C", directory, "commit", "-q", "-m", "fixture") or raise "git commit failed"
+      revision, = Open3.capture2("git", "-C", directory, "rev-parse", "HEAD")
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      _stdout, stderr, status = Open3.capture3(
+        { "JSON5_BENCHMARK_START_TIMEOUT_SECONDS" => "1" },
+        RbConfig.ruby,
+        File.expand_path("../benchmark/run.rb", __dir__),
+        "--library-path=#{library}",
+        "--fixture=#{fixture}",
+        "--source-revision=#{revision.strip}",
+        "--iterations=1",
+        "--warmup=0"
+      )
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      expect(status).not_to be_success
+      expect(stderr).to include("benchmark worker startup timed out")
+      expect(elapsed).to be < 4
+      pid = Integer(File.read(marker), 10)
+      expect { Process.kill(0, pid) }.to raise_error(Errno::ESRCH)
     end
   end
 end

@@ -117,7 +117,8 @@ a reviewed full candidate SHA. The base is fixed by
 `benchmark/trusted_builder.commit` pins the workflow revision that supplies the
 trusted harness, comparator, manifest, and fixtures on a one-job `ephemeral` +
 `json5-benchmark` self-hosted runner. It covers value, lexer, document, and error
-paths, enforces both 5% thresholds, and checks 1x/2x/4x linearity. Never attach
+paths, uses predeclared balanced before/after process rounds, enforces both 5%
+thresholds on every round and their aggregate, and checks 1x/2x/4x linearity. Never attach
 the label to a persistent runner: candidate parser code is executed, so the
 runner must be isolated, one-time, and kept on a stable power/performance
 profile. The runner must be Linux, provide Bubblewrap at `/usr/bin/bwrap`, and

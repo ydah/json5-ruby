@@ -1,11 +1,12 @@
 fixture_version: 1
+measurement_rounds: 2
 cases:
   - id: tiny-object
     file: sample.json5
     modes: [value, lexer, document]
     iterations: 25
     warmup: 5
-    batch: 20
+    batch: 200
   - id: json-compact-1m
     file: json-compact-1m.json
     modes: [value, lexer, stdlib_json]
@@ -46,6 +47,7 @@ cases:
     modes: [value, document]
     iterations: 9
     warmup: 2
+    batch: 10
   - id: large-array
     file: large-array.json5
     modes: [value, document]
@@ -62,6 +64,7 @@ cases:
     iterations: 15
     warmup: 3
     batch: 1000
+    rounds: 6
   - id: invalid-middle
     file: invalid-middle.json5
     modes: [error]

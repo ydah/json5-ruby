@@ -36,6 +36,7 @@ abort "missing options: #{missing_options.join(', ')}" unless missing_options.em
 
 output_root = options.fetch(:output)
 FileUtils.mkdir_p(output_root)
+abort "benchmark output directory must be empty" unless Dir.empty?(output_root)
 evidence_path = File.join(output_root, "evidence.json")
 evidence = {
   "schema_version" => 1,
@@ -87,6 +88,9 @@ begin
   evidence["fixture_manifest_sha256"] = Digest::SHA256.hexdigest(manifest_source)
   manifest = YAML.safe_load(manifest_source, permitted_classes: [], permitted_symbols: [], aliases: false)
   raise GateError, "unsupported benchmark fixture manifest" unless manifest.fetch("fixture_version") == 1
+  default_rounds = manifest.fetch("measurement_rounds")
+  raise GateError, "benchmark measurement rounds must be a positive even integer" unless
+    default_rounds.is_a?(Integer) && default_rounds.positive? && default_rounds.even?
 
   fixture_digests = {}
   verify_inputs = lambda do
@@ -126,7 +130,7 @@ begin
   combine_results = lambda do |results|
     combined = results.first.dup
     invariant_fields = %w[
-      ruby engine source_revision platform host_os host_cpu cpu_model hostname compiler yjit environment
+      ruby engine source_revision platform host_os host_cpu cpu_model hostname compiler yjit sandbox environment
       fixture mode fixture_sha256 bytes batch processed_bytes_per_sample warmup checksum
     ]
     results.each do |result|
@@ -176,57 +180,56 @@ begin
     iterations = fixture_case.fetch("iterations")
     warmup = fixture_case.fetch("warmup")
     batch = fixture_case.fetch("batch", 1)
+    rounds = fixture_case.fetch("rounds", default_rounds)
     raise GateError, "benchmark iterations must be at least five" unless iterations.is_a?(Integer) && iterations >= 5
     raise GateError, "benchmark warmup must be non-negative" unless warmup.is_a?(Integer) && warmup >= 0
     raise GateError, "benchmark batch must be positive" unless batch.is_a?(Integer) && batch.positive?
+    raise GateError, "benchmark case rounds must be a positive even integer" unless
+      rounds.is_a?(Integer) && rounds.positive? && rounds.even?
 
     fixture_case.fetch("modes").each do |mode|
       raise GateError, "invalid benchmark mode #{mode.inspect}" unless %w[value lexer document error stdlib_json].include?(mode)
       key = "#{id}-#{mode}"
-      before_path = "#{key}-before.json"
-      after_path = "#{key}-after.json"
-      before_results = [measure.call(
-        options.fetch(:base), options.fetch(:base_revision), fixture, mode, iterations, warmup, batch, before_path
-      )]
-      after_results = [measure.call(
-        options.fetch(:candidate), options.fetch(:candidate_revision), fixture, mode, iterations, warmup, batch, after_path
-      )]
       gated = mode != "stdlib_json"
-      comparison, stderr, status = compare_results.call(
-        File.join(output_root, before_path), File.join(output_root, after_path), gated
-      )
-      rounds = 1
-      if comparison.fetch("status") == "fail"
-        2.times do |retry_index|
-          before_retry = "#{key}-before-confirmation-#{retry_index + 1}.json"
-          after_retry = "#{key}-after-confirmation-#{retry_index + 1}.json"
-          if retry_index.even?
-            after_results << measure.call(
-              options.fetch(:candidate), options.fetch(:candidate_revision), fixture, mode,
-              iterations, warmup, batch, after_retry
-            )
+      before_results = []
+      after_results = []
+      round_results = rounds.times.map do |round_index|
+        before_name = "#{key}-before-round-#{round_index + 1}.json"
+        after_name = "#{key}-after-round-#{round_index + 1}.json"
+        order = round_index.even? ? %w[before after] : %w[after before]
+        order.each do |side|
+          if side == "before"
             before_results << measure.call(
               options.fetch(:base), options.fetch(:base_revision), fixture, mode,
-              iterations, warmup, batch, before_retry
+              iterations, warmup, batch, before_name
             )
           else
-            before_results << measure.call(
-              options.fetch(:base), options.fetch(:base_revision), fixture, mode,
-              iterations, warmup, batch, before_retry
-            )
             after_results << measure.call(
               options.fetch(:candidate), options.fetch(:candidate_revision), fixture, mode,
-              iterations, warmup, batch, after_retry
+              iterations, warmup, batch, after_name
             )
           end
         end
-        rounds = 3
-        combined_before_path = File.join(output_root, "#{key}-before-confirmed.json")
-        combined_after_path = File.join(output_root, "#{key}-after-confirmed.json")
-        File.write(combined_before_path, JSON.pretty_generate(combine_results.call(before_results)) + "\n")
-        File.write(combined_after_path, JSON.pretty_generate(combine_results.call(after_results)) + "\n")
-        comparison, stderr, status = compare_results.call(combined_before_path, combined_after_path, gated)
+        round_comparison, _round_stderr, _round_status = compare_results.call(
+          File.join(output_root, before_name), File.join(output_root, after_name), gated
+        )
+        if round_comparison.fetch("status") == "invalid"
+          raise GateError, "#{key} round #{round_index + 1} comparison is invalid: " \
+            "#{round_comparison.fetch('errors').join('; ')}"
+        end
+        {
+          "round" => round_index + 1,
+          "order" => order,
+          "status" => round_comparison.fetch("status"),
+          "metrics" => round_comparison.fetch("metrics"),
+          "violations" => round_comparison.fetch("violations", [])
+        }
       end
+      combined_before_path = File.join(output_root, "#{key}-before-confirmed.json")
+      combined_after_path = File.join(output_root, "#{key}-after-confirmed.json")
+      File.write(combined_before_path, JSON.pretty_generate(combine_results.call(before_results)) + "\n")
+      File.write(combined_after_path, JSON.pretty_generate(combine_results.call(after_results)) + "\n")
+      comparison, stderr, status = compare_results.call(combined_before_path, combined_after_path, gated)
       File.write(File.join(output_root, "#{key}-comparison.json"), JSON.pretty_generate(comparison) + "\n")
       if comparison.fetch("status") == "invalid"
         raise GateError, "#{key} comparison is invalid: #{comparison.fetch('errors').join('; ')}"
@@ -239,8 +242,14 @@ begin
         "status" => comparison.fetch("status"),
         "metadata" => comparison.fetch("metadata"),
         "metrics" => comparison.fetch("metrics"),
-        "violations" => comparison.fetch("violations", [])
+        "violations" => comparison.fetch("violations", []),
+        "round_results" => round_results
       }
+      failed_rounds = round_results.select { |result| result.fetch("status") == "fail" }
+      failed_rounds.each do |result|
+        evidence["violations"] << "#{key} round #{result.fetch('round')}: " \
+          "#{result.fetch('violations').join('; ')}"
+      end
       unless status.success?
         details = comparison.fetch("violations", comparison.fetch("errors", [stderr])).join("; ")
         evidence["violations"] << "#{key}: #{details}"

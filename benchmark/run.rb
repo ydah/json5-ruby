@@ -7,12 +7,16 @@ require "etc"
 require "open3"
 require "optparse"
 require "rbconfig"
+require "securerandom"
 require_relative "../script/git_tree_verifier"
 
 STABLE_PROFILE = "stable-ephemeral-self-hosted"
 STABLE_SANDBOX = "/usr/bin/bwrap"
-WORKER_START_TIMEOUT_SECONDS = 10
-MEASUREMENT_TIMEOUT_SECONDS = 120
+WORKER_START_TIMEOUT_SECONDS = Integer(ENV.fetch("JSON5_BENCHMARK_START_TIMEOUT_SECONDS", "10"), 10)
+MEASUREMENT_TIMEOUT_SECONDS = Integer(ENV.fetch("JSON5_BENCHMARK_MEASUREMENT_TIMEOUT_SECONDS", "120"), 10)
+MAX_PROTOCOL_LINE_BYTES = 64 * 1024 * 1024
+
+class BenchmarkWorkerError < StandardError; end
 
 options = {
   iterations: 5,
@@ -39,6 +43,8 @@ end
 abort "iterations must be positive" unless options[:iterations].positive?
 abort "warmup must be non-negative" if options[:warmup].negative?
 abort "batch must be positive" unless options[:batch].positive?
+abort "worker start timeout must be positive" unless WORKER_START_TIMEOUT_SECONDS.positive?
+abort "measurement timeout must be positive" unless MEASUREMENT_TIMEOUT_SECONDS.positive?
 abort "unknown benchmark mode" unless %w[value lexer document error stdlib_json].include?(options[:mode])
 if options[:source_revision]
   abort "source revision must be a full Git SHA" unless options.fetch(:source_revision).match?(/\A[0-9a-f]{40}\z/)
@@ -89,6 +95,11 @@ worker_environment = {
   "MALLOC_CONF" => "",
   "JSON5_BENCHMARK_PROFILE" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default")
 }
+if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE &&
+    ENV.keys.any? { |name| name.start_with?("JSON5_BENCHMARK_") && name != "JSON5_BENCHMARK_PROFILE" }
+  abort "stable benchmark profile does not permit benchmark environment overrides"
+end
+sandbox_metadata = { "type" => "none", "version" => "none" }
 if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
   abort "stable benchmark sandbox requires Linux" unless RbConfig::CONFIG.fetch("host_os").include?("linux")
   abort "stable benchmark sandbox requires #{STABLE_SANDBOX}" unless File.executable?(STABLE_SANDBOX)
@@ -96,6 +107,11 @@ if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
   hosted_ruby_root = "/opt/hostedtoolcache"
   abort "stable benchmark sandbox requires the pinned hosted Ruby toolcache" unless
     ruby.start_with?("#{hosted_ruby_root}/") && File.directory?(hosted_ruby_root)
+  sandbox_version, sandbox_error, sandbox_status = Open3.capture3(STABLE_SANDBOX, "--version")
+  abort "stable benchmark sandbox version failed: #{sandbox_error}" unless sandbox_status.success?
+  sandbox_version = sandbox_version.strip
+  abort "stable benchmark sandbox version is invalid" unless sandbox_version.start_with?("bubblewrap ")
+  sandbox_metadata = { "type" => "bubblewrap", "version" => sandbox_version }
 
   sandbox_worker = "/sandbox/harness/benchmark/worker.rb"
   worker_command = [
@@ -124,6 +140,7 @@ if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
     "--ro-bind", source_root, "/sandbox/source",
     "--ro-bind", fixture_path, "/sandbox/fixture.json5",
     "--chdir", "/sandbox/source",
+    "--uid", "65534", "--gid", "65534",
     "--",
     ruby, sandbox_worker,
     "--library-path=/sandbox/source/lib",
@@ -133,46 +150,89 @@ if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
   ]
 end
 Open3.popen3(worker_environment, *worker_command, unsetenv_others: true) do |stdin, stdout, stderr, wait_thread|
-  abort "benchmark worker startup timed out" unless
-    IO.select([stdout], nil, nil, WORKER_START_TIMEOUT_SECONDS)
-  ready_line = stdout.gets
-  abort "benchmark worker did not start: #{stderr.read}" unless ready_line
-  ready = JSON.parse(ready_line)
-  abort "benchmark worker protocol mismatch" unless ready == { "status" => "ready" }
-
-  (options.fetch(:warmup) + options.fetch(:iterations)).times do |index|
-    started = clock_gettime.call(monotonic_clock)
-    stdin.puts("measure")
-    stdin.flush
-    abort "benchmark worker measurement timed out" unless
-      IO.select([stdout], nil, nil, MEASUREMENT_TIMEOUT_SECONDS)
-    completion_line = stdout.gets
-    elapsed = clock_gettime.call(monotonic_clock) - started
-    abort "benchmark worker protocol mismatch" unless completion_line == "done\n"
-    abort "benchmark worker result timed out" unless
-      IO.select([stdout], nil, nil, MEASUREMENT_TIMEOUT_SECONDS)
-    response_line = stdout.gets
-    abort "benchmark worker stopped early: #{stderr.read}" unless response_line
-    response = JSON.parse(response_line)
-    next if index < options.fetch(:warmup)
-
-    allocation = response.fetch("allocated_objects")
-    retained = response.fetch("retained_result_bytes")
-    serialized_hex = response.fetch("serialized_result")
-    abort "benchmark worker returned invalid serialized result" unless
-      serialized_hex.is_a?(String) && serialized_hex.match?(/\A(?:[0-9a-f]{2})+\z/)
-    serialized = [serialized_hex].pack("H*")
-    checksum = sha256.call(serialized)
-    abort "benchmark worker returned invalid allocations" unless allocation.is_a?(Integer) && allocation >= 0
-    abort "benchmark worker returned invalid retained size" unless retained.is_a?(Integer) && retained >= 0
-    samples << elapsed
-    allocations << allocation
-    checksums << checksum
-    retained_result_bytes ||= retained
+  protocol_buffer = String.new(encoding: Encoding::BINARY)
+  read_protocol_line = lambda do |timeout, label|
+    deadline = clock_gettime.call(monotonic_clock) + timeout
+    loop do
+      if (newline = protocol_buffer.index("\n"))
+        return protocol_buffer.slice!(0, newline + 1)
+      end
+      remaining = deadline - clock_gettime.call(monotonic_clock)
+      raise BenchmarkWorkerError, "#{label} timed out" unless remaining.positive? && IO.select([stdout], nil, nil, remaining)
+      begin
+        protocol_buffer << stdout.read_nonblock(16 * 1024)
+      rescue IO::WaitReadable
+        next
+      rescue EOFError
+        return nil
+      end
+      raise BenchmarkWorkerError, "benchmark worker protocol line is too large" if
+        protocol_buffer.bytesize > MAX_PROTOCOL_LINE_BYTES
+    end
   end
-  stdin.close
-  worker_status = wait_thread.value
-  abort "benchmark worker failed: #{stderr.read}" unless worker_status.success?
+  terminate_worker = lambda do
+    next if wait_thread.join(0.1)
+
+    Process.kill("TERM", wait_thread.pid)
+    unless wait_thread.join(1)
+      Process.kill("KILL", wait_thread.pid)
+      wait_thread.join
+    end
+  rescue Errno::ESRCH
+    wait_thread.join
+  end
+
+  begin
+    session_nonce = SecureRandom.hex(32)
+    stdin.puts(JSON.generate("session_nonce" => session_nonce))
+    stdin.flush
+    ready_line = read_protocol_line.call(WORKER_START_TIMEOUT_SECONDS, "benchmark worker startup")
+    raise BenchmarkWorkerError, "benchmark worker did not start: #{stderr.read}" unless ready_line
+    ready = JSON.parse(ready_line)
+    expected_ready = {
+      "status" => "ready", "fixture_sha256" => sha256.call(source), "session_nonce" => session_nonce
+    }
+    raise BenchmarkWorkerError, "benchmark worker protocol mismatch" unless ready == expected_ready
+
+    (options.fetch(:warmup) + options.fetch(:iterations)).times do |index|
+      measurement_nonce = SecureRandom.hex(32)
+      started = clock_gettime.call(monotonic_clock)
+      stdin.puts("measure #{measurement_nonce}")
+      stdin.flush
+      completion_line = read_protocol_line.call(MEASUREMENT_TIMEOUT_SECONDS, "benchmark worker measurement")
+      elapsed = clock_gettime.call(monotonic_clock) - started
+      raise BenchmarkWorkerError, "benchmark worker protocol mismatch" unless
+        completion_line == "done #{measurement_nonce}\n"
+      response_line = read_protocol_line.call(MEASUREMENT_TIMEOUT_SECONDS, "benchmark worker result")
+      raise BenchmarkWorkerError, "benchmark worker stopped early: #{stderr.read}" unless response_line
+      response = JSON.parse(response_line)
+      raise BenchmarkWorkerError, "benchmark worker nonce mismatch" unless
+        response.delete("nonce") == measurement_nonce
+      next if index < options.fetch(:warmup)
+
+      allocation = response.fetch("allocated_objects")
+      retained = response.fetch("retained_result_bytes")
+      serialized_hex = response.fetch("serialized_result")
+      raise BenchmarkWorkerError, "benchmark worker returned invalid serialized result" unless
+        serialized_hex.is_a?(String) && serialized_hex.match?(/\A(?:[0-9a-f]{2})+\z/)
+      serialized = [serialized_hex].pack("H*")
+      checksum = sha256.call(serialized)
+      raise BenchmarkWorkerError, "benchmark worker returned invalid allocations" unless
+        allocation.is_a?(Integer) && allocation >= 0
+      raise BenchmarkWorkerError, "benchmark worker returned invalid retained size" unless
+        retained.is_a?(Integer) && retained >= 0
+      samples << elapsed
+      allocations << allocation
+      checksums << checksum
+      retained_result_bytes ||= retained
+    end
+    stdin.close
+    worker_status = wait_thread.value
+    raise BenchmarkWorkerError, "benchmark worker failed: #{stderr.read}" unless worker_status.success?
+  ensure
+    stdin.close unless stdin.closed?
+    terminate_worker.call
+  end
 end
 abort "parser result changed between benchmark iterations" unless checksums.uniq.length == 1
 
@@ -187,6 +247,7 @@ result = {
   hostname: Etc.uname.fetch(:nodename),
   compiler: RbConfig::CONFIG.fetch("CC_VERSION_MESSAGE", "unknown").lines.first.to_s.strip,
   yjit: defined?(RubyVM::YJIT) ? RubyVM::YJIT.enabled? : false,
+  sandbox: sandbox_metadata,
   environment: ENV.keys.select do |name|
     name == "RUBYOPT" || name == "MALLOC_CONF" ||
       name.start_with?("RUBY_GC_", "RUBY_YJIT_", "JSON5_BENCHMARK_")
@@ -229,4 +290,6 @@ else
 end
 rescue GitTreeVerifier::VerificationError => error
   abort "measured checkout is not an exact Git tree: #{error.message}"
+rescue BenchmarkWorkerError, JSON::ParserError, Errno::EPIPE => error
+  abort error.message
 end

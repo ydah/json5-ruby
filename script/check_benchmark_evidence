@@ -53,10 +53,19 @@ begin
       result.fetch("ruby").start_with?("ruby 4.0.") && result.fetch("engine") == "4.0.0"
     abort "benchmark evidence must use Linux" unless result.fetch("host_os").include?("linux")
     abort "benchmark evidence must disable YJIT" unless result.fetch("yjit") == false
+    abort "benchmark evidence must use the Bubblewrap sandbox" unless
+      result.fetch("sandbox").fetch("type") == "bubblewrap" &&
+        result.fetch("sandbox").fetch("version").start_with?("bubblewrap ")
+    expected_environment = {
+      "json5_benchmark_profile" => "stable-ephemeral-self-hosted",
+      "lang" => "C.UTF-8",
+      "lc_all" => "C.UTF-8",
+      "malloc_conf" => "",
+      "rubyopt" => "",
+      "tz" => "UTC"
+    }
     abort "benchmark evidence must use the fixed Ruby environment" unless
-      result.dig("environment", "rubyopt") == "" && result.dig("environment", "malloc_conf") == "" &&
-        result.dig("environment", "lang") == "C.UTF-8" &&
-        result.dig("environment", "lc_all") == "C.UTF-8" && result.dig("environment", "tz") == "UTC"
+      result.fetch("environment") == expected_environment
   end
 
   current_revision = nil
@@ -88,6 +97,9 @@ begin
   abort "benchmark fixture manifest changed after measurement" unless
     report.fetch("fixture_manifest_sha256") == Digest::SHA256.hexdigest(manifest_source)
   manifest = YAML.safe_load(manifest_source, permitted_classes: [], permitted_symbols: [], aliases: false)
+  default_rounds = manifest.fetch("measurement_rounds")
+  abort "benchmark measurement rounds are invalid" unless
+    default_rounds.is_a?(Integer) && default_rounds.positive? && default_rounds.even?
   thresholds = report.fetch("thresholds_percent")
   abort "benchmark runtime threshold is not 5%" unless thresholds.fetch("runtime") == 5.0
   abort "benchmark allocation threshold is not 5%" unless thresholds.fetch("allocations") == 5.0
@@ -111,7 +123,8 @@ begin
     abort "benchmark batch metadata is invalid" unless metadata.fetch("batch") == fixture_case.fetch("batch", 1)
     verify_stable_environment.call(metadata)
     rounds = comparison.fetch("rounds")
-    abort "benchmark confirmation round count is invalid" unless [1, 3].include?(rounds)
+    expected_rounds = fixture_case.fetch("rounds", default_rounds)
+    abort "benchmark confirmation round count is invalid" unless rounds == expected_rounds
     abort "benchmark iteration metadata is invalid" unless
       metadata.fetch("iterations") == fixture_case.fetch("iterations") * rounds
     abort "benchmark warmup metadata is invalid" unless metadata.fetch("warmup") == fixture_case.fetch("warmup")
@@ -122,9 +135,8 @@ begin
     abort "benchmark comparison contains violations" unless comparison.fetch("violations") == []
 
     key = "#{comparison.fetch('id')}-#{comparison.fetch('mode')}"
-    suffix = rounds == 3 ? "-confirmed" : ""
-    before_path = File.join(evidence_root, "#{key}-before#{suffix}.json")
-    after_path = File.join(evidence_root, "#{key}-after#{suffix}.json")
+    before_path = File.join(evidence_root, "#{key}-before-confirmed.json")
+    after_path = File.join(evidence_root, "#{key}-after-confirmed.json")
     raw_comparison, raw_status = compare_raw.call(before_path, after_path, gated)
     abort "raw benchmark comparison did not pass" unless raw_status.success?
     %w[status metadata metrics violations].each do |field|
@@ -134,6 +146,23 @@ begin
     abort "raw benchmark base revision is invalid" unless raw_comparison.dig("source_revisions", "before") == baseline
     abort "raw benchmark candidate revision is invalid" unless
       raw_comparison.dig("source_revisions", "after") == revision
+
+    round_results = comparison.fetch("round_results")
+    abort "benchmark round evidence count is invalid" unless
+      round_results.is_a?(Array) && round_results.length == rounds
+    round_results.each_with_index do |round_result, round_index|
+      expected_order = round_index.even? ? %w[before after] : %w[after before]
+      abort "benchmark round number is invalid" unless round_result.fetch("round") == round_index + 1
+      abort "benchmark round order is invalid" unless round_result.fetch("order") == expected_order
+      round_before = File.join(evidence_root, "#{key}-before-round-#{round_index + 1}.json")
+      round_after = File.join(evidence_root, "#{key}-after-round-#{round_index + 1}.json")
+      raw_round, raw_round_status = compare_raw.call(round_before, round_after, gated)
+      abort "benchmark round did not pass" unless raw_round_status.success?
+      %w[status metrics violations].each do |field|
+        abort "benchmark round #{field} does not match raw evidence" unless
+          round_result.fetch(field) == raw_round.fetch(field)
+      end
+    end
   end
 
   linearity_manifest = manifest.fetch("linearity")
@@ -173,6 +202,29 @@ begin
     abort "aggregate linearity growth does not match raw evidence" unless entry.fetch("growth_4x") == growth
     abort "linearity gate did not pass" unless entry.fetch("status") == "pass" && growth <= maximum
   end
+
+
+  expected_files = ["evidence.json"]
+  manifest.fetch("cases").each do |fixture_case|
+    rounds = fixture_case.fetch("rounds", default_rounds)
+    fixture_case.fetch("modes").each do |mode|
+      key = "#{fixture_case.fetch('id')}-#{mode}"
+      rounds.times do |round_index|
+        expected_files << "#{key}-before-round-#{round_index + 1}.json"
+        expected_files << "#{key}-after-round-#{round_index + 1}.json"
+      end
+      expected_files.concat([
+        "#{key}-before-confirmed.json", "#{key}-after-confirmed.json", "#{key}-comparison.json"
+      ])
+    end
+  end
+  linearity_manifest.fetch("cases").each do |linearity_case|
+    linearity_case.fetch("files").each_index do |index|
+      expected_files << "linearity-#{linearity_case.fetch('id')}-#{index}-after.json"
+    end
+  end
+  abort "benchmark evidence contains missing or unexpected JSON files" unless
+    declared_json_files == expected_files.sort
 
   puts "benchmark release evidence: verified"
 rescue JSON::ParserError, Psych::Exception, KeyError, Errno::ENOENT, TypeError => error

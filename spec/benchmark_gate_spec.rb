@@ -40,7 +40,7 @@ RSpec.describe "benchmark suite gate" do
     commit_repository(directory)
   end
 
-  it "confirms an initial threshold failure across three measurement rounds" do
+  it "uses every fixed balanced measurement round and preserves failures" do
     Dir.mktmpdir("json5-benchmark-gate-spec") do |directory|
       base = File.join(directory, "base")
       candidate = File.join(directory, "candidate")
@@ -61,6 +61,7 @@ RSpec.describe "benchmark suite gate" do
       manifest = File.join(directory, "fixtures.yml")
       File.write(manifest, <<~YAML)
         fixture_version: 1
+        measurement_rounds: 2
         cases:
           - id: sample
             file: sample.json5
@@ -93,7 +94,10 @@ RSpec.describe "benchmark suite gate" do
       end
       comparison = evidence.fetch("comparisons").fetch(0)
       expect(evidence.fetch("status")).to eq("fail")
-      expect(comparison.fetch("rounds")).to eq(3)
+      expect(comparison.fetch("rounds")).to eq(2)
+      expect(comparison.fetch("round_results").map { |round| round.fetch("order") })
+        .to eq([%w[before after], %w[after before]])
+      expect(comparison.fetch("round_results")).to all(include("status" => "fail"))
       expect(comparison.fetch("status")).to eq("fail")
       expect(comparison.fetch("violations")).not_to be_empty
     end
@@ -128,6 +132,7 @@ RSpec.describe "benchmark suite gate" do
       manifest = File.join(directory, "fixtures.yml")
       File.write(manifest, <<~YAML)
         fixture_version: 1
+        measurement_rounds: 2
         cases:
           - id: sample
             file: sample.json5

@@ -23,6 +23,9 @@ engine, machine, fixture checksum, and iteration settings.
 `fixtures.yml` is the complete suite manifest. `script/generate_benchmark_fixtures`
 creates its deterministic large and linearity fixtures, and
 `script/check_benchmark_fixtures` rejects stale generated inputs.
+The release gate uses its fixed, even process-round counts, alternates
+before/after order for each pair, and requires every round plus the aggregate
+to remain within both 5% thresholds.
 
 The blocking 5% runtime/allocation gate is the manually dispatched
 `benchmark-gate.yml` workflow on the default branch. Its base is fixed by

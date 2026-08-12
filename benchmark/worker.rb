@@ -18,24 +18,46 @@ end
 abort "worker options are incomplete" unless %i[library_path fixture mode batch].all? { |name| options[name] }
 abort "worker batch must be positive" unless options.fetch(:batch).positive?
 
+def run_worker(options)
 protocol = $stdout.dup
 protocol.sync = true
 $stdout.reopen(File::NULL, "w")
 $stderr.reopen(File::NULL, "w")
+if ENV["JSON5_BENCHMARK_PROFILE"] == "stable-ephemeral-self-hosted"
+  expected_environment = {
+    "JSON5_BENCHMARK_PROFILE" => "stable-ephemeral-self-hosted",
+    "LANG" => "C.UTF-8", "LC_ALL" => "C.UTF-8", "MALLOC_CONF" => "", "RUBYOPT" => "", "TZ" => "UTC"
+  }
+  abort "stable benchmark worker environment is not the fixed allowlist" unless ENV.to_h == expected_environment
+end
+source = File.binread(options.fetch(:fixture)).force_encoding(Encoding::UTF_8).freeze
+abort "benchmark fixture must not be empty" if source.empty?
+fixture_sha256 = Digest::SHA256.hexdigest(source).freeze
+session = JSON.parse($stdin.gets || "")
+session_nonce = session.fetch("session_nonce")
+abort "worker session nonce is invalid" unless session_nonce.is_a?(String) && session_nonce.match?(/\A[0-9a-f]{64}\z/)
 gc_stat = GC.method(:stat)
 marshal_dump = Marshal.method(:dump)
-memsize_of = ObjectSpace.method(:memsize_of)
-reachable_objects = ObjectSpace.method(:reachable_objects_from)
+object_space_module = ObjectSpace
+memsize_of = object_space_module.method(:memsize_of)
+reachable_objects = object_space_module.method(:reachable_objects_from)
 json_generate = JSON.method(:generate)
 protocol_write = protocol.method(:write)
 [
-  Method, Proc, Integer, Float, Array, Hash, String, Symbol, IO, BasicObject,
+  Method, Proc, Integer, Float, Array, Hash, String, Symbol, IO, Thread, BasicObject,
   Module, Class, Kernel, Enumerable, Process, GC, Marshal, ObjectSpace,
   Digest, Digest::SHA256, JSON
 ].each(&:freeze)
+Object.send(:remove_const, :ObjectSpace)
+if ENV["JSON5_BENCHMARK_PROFILE"] == "stable-ephemeral-self-hosted"
+  Process.setrlimit(Process::RLIMIT_NPROC, 0, 0)
+end
 
 $LOAD_PATH.unshift(options.fetch(:library_path))
+threads_before_load = Thread.list.map(&:object_id).sort.freeze
 require "json5" unless options.fetch(:mode) == "stdlib_json"
+abort "candidate code created a background thread while loading" unless
+  Thread.list.map(&:object_id).sort == threads_before_load
 
 operation = case options.fetch(:mode)
 when "value"
@@ -70,7 +92,6 @@ else
   abort "unknown worker mode"
 end
 
-source = File.binread(options.fetch(:fixture)).force_encoding(Encoding::UTF_8)
 trivia_signature = lambda do |trivia|
   [trivia.kind, trivia.start_byte, trivia.end_byte, trivia.raw]
 end
@@ -119,12 +140,14 @@ canonical_result = lambda do |value|
     value.trailing_trivia.map { |trivia| trivia_signature.call(trivia) }
   ]
 end
-measure = lambda do
+measure = lambda do |nonce|
   value = nil
   before = gc_stat.call(:total_allocated_objects)
   options.fetch(:batch).times { value = operation.call(source) }
   allocations = gc_stat.call(:total_allocated_objects) - before
-  protocol_write.call("done\n")
+  abort "candidate code created a background thread while measuring" unless
+    Thread.list.map(&:object_id).sort == threads_before_load
+  protocol_write.call("done #{nonce}\n")
 
   seen = Set.new
   queue = [value]
@@ -140,14 +163,21 @@ measure = lambda do
   end
   serialized = marshal_dump.call(canonical_result.call(value))
   {
+    "nonce" => nonce,
     "allocated_objects" => allocations,
     "retained_result_bytes" => retained,
     "serialized_result" => serialized.unpack1("H*")
   }
 end
 
-protocol_write.call(json_generate.call("status" => "ready") + "\n")
+protocol_write.call(
+  json_generate.call("status" => "ready", "fixture_sha256" => fixture_sha256, "session_nonce" => session_nonce) + "\n"
+)
 while (command = $stdin.gets)
-  abort "unknown worker command" unless command.chomp == "measure"
-  protocol_write.call(json_generate.call(measure.call) + "\n")
+  match = /\Ameasure ([0-9a-f]{64})\n\z/.match(command)
+  abort "unknown worker command" unless match
+  protocol_write.call(json_generate.call(measure.call(match[1])) + "\n")
 end
+end
+
+run_worker(options)

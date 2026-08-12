@@ -20,6 +20,7 @@ RSpec.describe "benchmark result comparison" do
       "hostname" => hostname,
       "compiler" => "test compiler",
       "yjit" => false,
+      "sandbox" => { "type" => "none", "version" => "none" },
       "environment" => environment || {
         "rubyopt" => "",
         "malloc_conf" => "",
