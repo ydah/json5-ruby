@@ -253,11 +253,14 @@ module JSON5
           raise_error("unterminated_string", "line terminator in string", input.mark, LexError)
         end
         if codepoint == 0x2028 || codepoint == 0x2029
+          position = input.mark
           @diagnostics.emit(
             code: codepoint == 0x2028 ? "unescaped_line_separator_in_string" : "unescaped_paragraph_separator_in_string",
             message: "unescaped Unicode line separator in string",
             byte_offset: input.index,
-            end_byte_offset: input.index + 3
+            end_byte_offset: input.index + 3,
+            line: position.line,
+            column: position.column
           )
         end
         input.consume_codepoint
