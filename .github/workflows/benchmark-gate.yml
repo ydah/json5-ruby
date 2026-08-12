@@ -30,7 +30,6 @@ jobs:
         shell: bash
         run: |
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$CANDIDATE_SHA" == "$GITHUB_SHA" ]]
       - name: Check out trusted harness
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -106,10 +105,12 @@ jobs:
       - name: Revalidate archived evidence on a trusted runner
         shell: bash
         run: |
-          mkdir "${{ runner.temp }}/verified-benchmark-evidence"
-          tar -C "${{ runner.temp }}/verified-benchmark-evidence" -xzf \
-            "${{ runner.temp }}/benchmark-release-evidence/benchmark-evidence-${{ inputs.candidate_sha }}.tar.gz"
+          ruby script/extract_benchmark_archive \
+            "${{ runner.temp }}/benchmark-release-evidence/benchmark-evidence-${{ inputs.candidate_sha }}.tar.gz" \
+            "${{ runner.temp }}/verified-benchmark-evidence"
           ruby script/check_benchmark_evidence \
+            --release-revision="${{ inputs.candidate_sha }}" \
+            --harness-revision="${{ github.sha }}" \
             "${{ runner.temp }}/verified-benchmark-evidence/benchmark-gate/evidence.json"
       - name: Attest the verified evidence archive
         uses: actions/attest@a1948c3f048ba23858d222213b7c278aabede763 # v4.1.1

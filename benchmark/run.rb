@@ -7,6 +7,7 @@ require "etc"
 require "open3"
 require "optparse"
 require "rbconfig"
+require_relative "../script/git_tree_verifier"
 
 options = {
   iterations: 5,
@@ -37,31 +38,15 @@ abort "unknown benchmark mode" unless %w[value lexer document error stdlib_json]
 if options[:source_revision]
   abort "source revision must be a full Git SHA" unless options.fetch(:source_revision).match?(/\A[0-9a-f]{40}\z/)
 end
+begin
 source_root = File.expand_path("..", options.fetch(:library_path))
 expected_library_path = File.join(source_root, "lib")
 abort "library path must be the checkout lib directory" unless
   File.realpath(options.fetch(:library_path)) == File.realpath(expected_library_path)
-revision, revision_status = Open3.capture2("git", "-C", source_root, "rev-parse", "HEAD")
-abort "source revision is unavailable" unless revision_status.success?
-actual_revision = revision.strip
+actual_revision = GitTreeVerifier.resolve(source_root)
 options[:source_revision] ||= actual_revision
 abort "source revision does not match the measured library" unless options.fetch(:source_revision) == actual_revision
-status_output, status_error, clean_status = Open3.capture3(
-  "git", "-C", source_root, "status", "--porcelain=v1", "--untracked-files=all"
-)
-abort "cannot inspect measured checkout: #{status_error}" unless clean_status.success?
-abort "measured checkout has uncommitted files" unless status_output.empty?
-tracked_output, tracked_status = Open3.capture2("git", "-C", source_root, "ls-files", "-z")
-abort "cannot enumerate measured checkout" unless tracked_status.success?
-tracked_files = tracked_output.split("\0").to_h { |path| [File.expand_path(path, source_root), true] }
-git_metadata = File.join(source_root, ".git")
-actual_files = Dir.glob(File.join(source_root, "**/*"), File::FNM_DOTMATCH).select do |path|
-  next false if path == git_metadata || path.start_with?("#{git_metadata}#{File::SEPARATOR}")
-
-  File.file?(path) || File.symlink?(path)
-end
-abort "measured checkout contains untracked, ignored, or symlinked files" unless
-  actual_files.all? { |path| tracked_files.key?(File.expand_path(path)) && !File.symlink?(path) }
+GitTreeVerifier.verify!(source_root, revision: options.fetch(:source_revision), reject_extra_files: true)
 
 clock_gettime = Process.method(:clock_gettime)
 monotonic_clock = Process::CLOCK_MONOTONIC
@@ -109,10 +94,13 @@ Open3.popen3(*worker_command) do |stdin, stdout, stderr, wait_thread|
 
     allocation = response.fetch("allocated_objects")
     retained = response.fetch("retained_result_bytes")
-    checksum = response.fetch("checksum")
+    serialized_hex = response.fetch("serialized_result")
+    abort "benchmark worker returned invalid serialized result" unless
+      serialized_hex.is_a?(String) && serialized_hex.match?(/\A(?:[0-9a-f]{2})+\z/)
+    serialized = [serialized_hex].pack("H*")
+    checksum = sha256.call(serialized)
     abort "benchmark worker returned invalid allocations" unless allocation.is_a?(Integer) && allocation >= 0
     abort "benchmark worker returned invalid retained size" unless retained.is_a?(Integer) && retained >= 0
-    abort "benchmark worker returned invalid checksum" unless checksum.match?(/\A[0-9a-f]{64}\z/)
     samples << elapsed
     allocations << allocation
     checksums << checksum
@@ -171,4 +159,7 @@ if options[:output]
   File.write(options[:output], json + "\n")
 else
   puts json
+end
+rescue GitTreeVerifier::VerificationError => error
+  abort "measured checkout is not an exact Git tree: #{error.message}"
 end

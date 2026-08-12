@@ -20,12 +20,15 @@ abort "worker batch must be positive" unless options.fetch(:batch).positive?
 
 gc_stat = GC.method(:stat)
 marshal_dump = Marshal.method(:dump)
-sha256 = Digest::SHA256.method(:hexdigest)
 memsize_of = ObjectSpace.method(:memsize_of)
 reachable_objects = ObjectSpace.method(:reachable_objects_from)
 json_generate = JSON.method(:generate)
 stdout_write = $stdout.method(:write)
-Method.freeze
+[
+  Method, Proc, Integer, Float, Array, Hash, String, Symbol, IO, BasicObject,
+  Module, Class, Kernel, Enumerable, Process, GC, Marshal, ObjectSpace,
+  Digest, Digest::SHA256, JSON
+].each(&:freeze)
 
 $LOAD_PATH.unshift(options.fetch(:library_path))
 require "json5" unless options.fetch(:mode) == "stdlib_json"
@@ -84,10 +87,11 @@ measure = lambda do
     reachable = reachable_objects.call(object)
     queue.concat(reachable) if reachable
   end
+  serialized = marshal_dump.call(value)
   {
     "allocated_objects" => allocations,
     "retained_result_bytes" => retained,
-    "checksum" => sha256.call(marshal_dump.call(value))
+    "serialized_result" => serialized.unpack1("H*")
   }
 end
 

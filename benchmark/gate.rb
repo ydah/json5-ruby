@@ -9,6 +9,7 @@ require "optparse"
 require "rbconfig"
 require "tmpdir"
 require "yaml"
+require_relative "../script/git_tree_verifier"
 
 class GateError < StandardError; end
 
@@ -58,25 +59,6 @@ resolve_revision = lambda do |path|
   revision.strip
 end
 
-verify_checkout = lambda do |path, label|
-  status_output, status_error, status = Open3.capture3(
-    "git", "-C", path, "status", "--porcelain=v1", "--untracked-files=all"
-  )
-  raise GateError, "cannot inspect #{label} checkout: #{status_error}" unless status.success?
-  raise GateError, "#{label} checkout has uncommitted files" unless status_output.empty?
-  tracked_output, tracked_status = Open3.capture2("git", "-C", path, "ls-files", "-z")
-  raise GateError, "cannot enumerate #{label} checkout" unless tracked_status.success?
-  tracked = tracked_output.split("\0").to_h { |name| [File.expand_path(name, path), true] }
-  git_metadata = File.join(path, ".git")
-  actual = Dir.glob(File.join(path, "**/*"), File::FNM_DOTMATCH).select do |name|
-    next false if name == git_metadata || name.start_with?("#{git_metadata}#{File::SEPARATOR}")
-
-    File.file?(name) || File.symlink?(name)
-  end
-  raise GateError, "#{label} checkout has untracked, ignored, or symlinked files" unless
-    actual.all? { |name| tracked.key?(File.expand_path(name)) && !File.symlink?(name) }
-end
-
 run_command = lambda do |command, label|
   stdout, stderr, status = Open3.capture3(*command)
   unless status.success?
@@ -87,6 +69,7 @@ run_command = lambda do |command, label|
 end
 
 begin
+  GitTreeVerifier.verify!(root)
   sha_pattern = /\A[0-9a-f]{40}\z/
   %i[base_revision candidate_revision].each do |name|
     raise GateError, "#{name} must be a full Git SHA" unless options.fetch(name).match?(sha_pattern)
@@ -96,7 +79,7 @@ begin
     raise GateError, "#{name} checkout is missing lib/json5.rb" unless File.file?(File.join(path, "lib/json5.rb"))
     actual = resolve_revision.call(path)
     raise GateError, "#{name} checkout revision mismatch" unless actual == options.fetch(:"#{name}_revision")
-    verify_checkout.call(path, name)
+    GitTreeVerifier.verify!(path, revision: options.fetch(:"#{name}_revision"), reject_extra_files: true)
   end
 
   evidence["harness_revision"] = resolve_revision.call(root)
@@ -285,10 +268,24 @@ begin
   end
 
   evidence["status"] = "pass" if evidence.fetch("violations").empty?
-rescue GateError, KeyError, TypeError, ArgumentError, JSON::ParserError, Psych::Exception => error
+rescue GateError, GitTreeVerifier::VerificationError, KeyError, TypeError, ArgumentError,
+       JSON::ParserError, Psych::Exception => error
   evidence["violations"] << error.message
 ensure
   File.write(evidence_path, JSON.pretty_generate(evidence) + "\n")
+  result_files = Dir[File.join(output_root, "*.json")].reject do |path|
+    File.basename(path) == "evidence-manifest.json"
+  end
+  file_digests = result_files.sort.to_h do |path|
+    [File.basename(path), Digest::SHA256.file(path).hexdigest]
+  end
+  manifest = {
+    "schema_version" => 1,
+    "harness_revision" => evidence.fetch("harness_revision"),
+    "source_revisions" => evidence.fetch("source_revisions"),
+    "files" => file_digests
+  }
+  File.write(File.join(output_root, "evidence-manifest.json"), JSON.pretty_generate(manifest) + "\n")
 end
 
 puts JSON.pretty_generate(evidence)

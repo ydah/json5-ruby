@@ -6,16 +6,13 @@ require "open3"
 require "rbconfig"
 require "rubygems/package"
 require "tmpdir"
+require_relative "git_tree_verifier"
 
 root = File.expand_path("..", __dir__)
 gemspec_path = File.join(root, "json5.gemspec")
 specification = Gem::Specification.load(gemspec_path) || abort("invalid gemspec")
 abort "runtime dependency found" unless specification.runtime_dependencies.empty?
-tracked_output, tracked_status = Open3.capture2("git", "-C", root, "ls-files", "-z")
-abort "cannot enumerate tracked package files" unless tracked_status.success?
-untracked_package_files = specification.files - tracked_output.split("\0")
-abort "gemspec includes files not tracked by Git: #{untracked_package_files.join(', ')}" unless
-  untracked_package_files.empty?
+GitTreeVerifier.verify!(root, paths: ["json5.gemspec", *specification.files])
 clean_environment = ENV.keys.grep(/\A(?:BUNDLE|BUNDLER|RUBYOPT|RUBYLIB)/).to_h { |name| [name, nil] }.freeze
 
 required_files = %w[
@@ -44,9 +41,33 @@ secret_content_patterns = [
 ].freeze
 
 Dir.mktmpdir("json5-package-check-") do |directory|
+  source_root = File.join(directory, "source")
+  FileUtils.mkdir_p(source_root)
+  archive_command = ["git", "-C", root, "archive", "--format=tar", "HEAD"]
+  Open3.popen3(*archive_command) do |stdin, stdout, stderr, wait_thread|
+    stdin.close
+    Gem::Package::TarReader.new(stdout) do |tar|
+      tar.each do |entry|
+        destination = File.join(source_root, entry.full_name)
+        if entry.directory?
+          FileUtils.mkdir_p(destination)
+        elsif entry.file?
+          FileUtils.mkdir_p(File.dirname(destination))
+          File.binwrite(destination, entry.read)
+          File.chmod(entry.header.mode & 0o777, destination)
+        else
+          abort "Git archive contains a link or special file"
+        end
+      end
+    end
+    abort "cannot archive package source: #{stderr.read}" unless wait_thread.value.success?
+  end
+  archived_gemspec = File.join(source_root, "json5.gemspec")
+  archived_specification = Gem::Specification.load(archived_gemspec) || abort("invalid archived gemspec")
+  abort "working gemspec differs from archived gemspec" unless archived_specification.files == specification.files
   gem_path = File.join(directory, "#{specification.name}-#{specification.version}.gem")
-  build_command = [RbConfig.ruby, "-S", "gem", "build", gemspec_path, "--output", gem_path]
-  abort "gem build failed" unless system(clean_environment, *build_command, chdir: root, out: File::NULL)
+  build_command = [RbConfig.ruby, "-S", "gem", "build", archived_gemspec, "--output", gem_path]
+  abort "gem build failed" unless system(clean_environment, *build_command, chdir: source_root, out: File::NULL)
 
   package = Gem::Package.new(gem_path)
   files = package.spec.files.sort

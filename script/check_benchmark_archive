@@ -1,12 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require "fileutils"
 require "open3"
 require "rbconfig"
-require "rubygems/package"
 require "tmpdir"
-require "zlib"
+require_relative "benchmark_archive"
 
 root = File.expand_path("..", __dir__)
 archive = File.expand_path(ARGV.fetch(0) { abort "usage: script/check_benchmark_archive EVIDENCE.tar.gz" })
@@ -28,32 +26,7 @@ verification = [
 abort "benchmark evidence attestation is invalid" unless system(*verification)
 
 Dir.mktmpdir("json5-benchmark-evidence-") do |directory|
-  total_size = 0
-  names = {}
-  Zlib::GzipReader.open(archive) do |gzip|
-    Gem::Package::TarReader.new(gzip) do |tar|
-      tar.each do |entry|
-        name = entry.full_name
-        segments = name.split("/", -1)
-        abort "benchmark evidence archive contains an unsafe path" if
-          name.start_with?("/") || name.include?("\\") || segments.include?("..") || segments.include?("")
-        abort "benchmark evidence archive has an unexpected root" unless segments.first == "benchmark-gate"
-        abort "benchmark evidence archive contains duplicate paths" if names[name]
-        names[name] = true
-        destination = File.join(directory, *segments)
-        if entry.directory?
-          FileUtils.mkdir_p(destination)
-        elsif entry.file?
-          total_size += entry.header.size
-          abort "benchmark evidence archive is too large" if total_size > 128 * 1024 * 1024
-          FileUtils.mkdir_p(File.dirname(destination))
-          File.binwrite(destination, entry.read)
-        else
-          abort "benchmark evidence archive contains a link or special file"
-        end
-      end
-    end
-  end
+  BenchmarkArchive.extract!(archive, directory)
 
   evidence = File.join(directory, "benchmark-gate", "evidence.json")
   abort "benchmark evidence archive has no evidence.json" unless File.file?(evidence)
@@ -62,6 +35,6 @@ Dir.mktmpdir("json5-benchmark-evidence-") do |directory|
 end
 
 puts "attested benchmark release archive: verified"
-rescue Zlib::GzipFile::Error, Gem::Package::TarInvalidError, SystemCallError => error
-  abort "invalid benchmark evidence archive: #{error.message}"
+rescue BenchmarkArchive::ArchiveError, SystemCallError => error
+  abort error.message
 end

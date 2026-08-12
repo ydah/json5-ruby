@@ -4,6 +4,7 @@ require "bundler/gem_tasks"
 require "json"
 require "open3"
 require "rspec/core/rake_task"
+require_relative "script/git_tree_verifier"
 
 RSpec::Core::RakeTask.new(:spec)
 
@@ -70,9 +71,9 @@ namespace :release do
   desc "Require every release input to be committed"
   task :clean do
     root = File.expand_path(__dir__)
-    stdout, stderr, status = Open3.capture3("git", "-C", root, "status", "--porcelain=v1", "--untracked-files=all")
-    abort "cannot inspect release worktree:\n#{stderr}" unless status.success?
-    abort "release worktree is not clean:\n#{stdout}" unless stdout.empty?
+    GitTreeVerifier.verify!(root)
+  rescue GitTreeVerifier::VerificationError => error
+    abort "release worktree does not match HEAD: #{error.message}"
   end
 
   desc "Require passing stable-runner benchmark evidence for the exact release commit"

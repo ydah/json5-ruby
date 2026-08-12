@@ -4,17 +4,38 @@
 require "digest"
 require "json"
 require "open3"
+require "optparse"
 require "rbconfig"
 require "yaml"
 
 root = File.expand_path("..", __dir__)
-path = ARGV.fetch(0) { abort "usage: script/check_benchmark_evidence EVIDENCE.json" }
+options = {}
+OptionParser.new do |parser|
+  parser.on("--release-revision=SHA") { |value| options[:release_revision] = value }
+  parser.on("--harness-revision=SHA") { |value| options[:harness_revision] = value }
+  parser.parse!
+end
+path = ARGV.fetch(0) do
+  abort "usage: script/check_benchmark_evidence [--release-revision=SHA] [--harness-revision=SHA] EVIDENCE.json"
+end
 begin
   report = JSON.parse(File.read(path))
   abort "benchmark evidence must be an object" unless report.is_a?(Hash)
   abort "unsupported benchmark evidence schema" unless report.fetch("schema_version") == 1
 
   evidence_root = File.dirname(File.expand_path(path))
+  evidence_manifest = JSON.parse(File.read(File.join(evidence_root, "evidence-manifest.json")))
+  abort "unsupported benchmark file manifest" unless evidence_manifest.fetch("schema_version") == 1
+  actual_json_files = Dir[File.join(evidence_root, "*.json")].map { |entry| File.basename(entry) }.sort -
+    ["evidence-manifest.json"]
+  declared_json_files = evidence_manifest.fetch("files").keys.sort
+  abort "benchmark evidence file set does not match its manifest" unless actual_json_files == declared_json_files
+  evidence_manifest.fetch("files").each do |name, digest|
+    abort "invalid benchmark evidence file name" unless name.match?(/\A[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?\.json\z/)
+    abort "invalid benchmark evidence file digest" unless digest.match?(/\A[0-9a-f]{64}\z/)
+    abort "benchmark evidence file digest mismatch: #{name}" unless
+      Digest::SHA256.file(File.join(evidence_root, name)).hexdigest == digest
+  end
   comparator = File.join(root, "benchmark/compare.rb")
   compare_raw = lambda do |before_path, after_path, gated|
     command = [RbConfig.ruby, comparator]
@@ -38,15 +59,24 @@ begin
 
   revision, stderr, status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
   abort "cannot resolve release revision: #{stderr}" unless status.success?
-  revision = revision.strip
+  current_revision = revision.strip
+  revision = options.fetch(:release_revision, current_revision)
+  harness_revision = options.fetch(:harness_revision, current_revision)
   baseline = File.read(File.join(root, "benchmark/baseline.commit")).strip
   sha_pattern = /\A[0-9a-f]{40}\z/
   abort "invalid fixed benchmark baseline" unless baseline.match?(sha_pattern)
+  abort "invalid release revision" unless revision.match?(sha_pattern)
+  abort "invalid harness revision" unless harness_revision.match?(sha_pattern)
   abort "benchmark gate did not pass" unless report.fetch("status") == "pass"
   abort "benchmark evidence base is not the fixed baseline" unless report.dig("source_revisions", "before") == baseline
   abort "benchmark evidence is for a different revision" unless report.dig("source_revisions", "after") == revision
-  abort "benchmark harness is not the release revision" unless report.fetch("harness_revision") == revision
+  abort "benchmark harness is not the trusted builder revision" unless
+    report.fetch("harness_revision") == harness_revision
   abort "benchmark evidence contains violations" unless report.fetch("violations") == []
+  abort "benchmark file manifest has the wrong release revisions" unless
+    evidence_manifest.fetch("source_revisions") == report.fetch("source_revisions")
+  abort "benchmark file manifest has the wrong harness revision" unless
+    evidence_manifest.fetch("harness_revision") == report.fetch("harness_revision")
 
   manifest_path = File.join(root, "benchmark/fixtures.yml")
   manifest_source = File.binread(manifest_path)

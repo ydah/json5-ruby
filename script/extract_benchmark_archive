@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative "benchmark_archive"
+
+archive, destination = ARGV
+abort "usage: script/extract_benchmark_archive EVIDENCE.tar.gz DESTINATION" unless archive && destination
+abort "destination already exists" if File.exist?(destination)
+begin
+Dir.mkdir(destination)
+BenchmarkArchive.extract!(File.expand_path(archive), File.expand_path(destination))
+puts "benchmark evidence archive: safely extracted"
+rescue BenchmarkArchive::ArchiveError => error
+  abort error.message
+end
