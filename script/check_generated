@@ -2,28 +2,47 @@
 # frozen_string_literal: true
 
 require "tmpdir"
+require "rbconfig"
 require_relative "generated_artifacts"
 
 root = File.expand_path("..", __dir__)
 grammar = File.join(root, "grammar/json5.y")
 expected_parser = File.join(root, "lib/json5/generated_parser.rb")
 expected_manifest = File.join(root, "lib/json5/generated_parser.ibex.json")
+expected_automaton = File.join(root, "docs/generated/json5.automaton.json")
+expected_verification = File.join(root, "docs/generated/json5.verify.json")
+expected_metrics = File.join(root, "docs/generated/json5.metrics.json")
+expected_unicode = File.join(root, "lib/json5/unicode_tables.rb")
 
 Dir.mktmpdir("json5-generated-check-") do |directory|
   parser = File.join(directory, "generated_parser.rb")
   manifest = File.join(directory, "generated_parser.ibex.json")
   automaton = File.join(directory, "automaton.json")
-  command = ["bundle", "exec", "ibex", "--warnings=all,error", "--algorithm=lalr", "--emit=automaton-ir", grammar]
+  verification = File.join(directory, "verification.json")
+  metrics = File.join(directory, "metrics.json")
+  unicode = File.join(directory, "unicode_tables.rb")
+  ibex = ["bundle", "exec", "ibex"]
+  command = ibex + ["--warnings=all,error", "--algorithm=lalr", "--emit=automaton-ir", grammar]
   Dir.chdir(root) do
+    abort "grammar validation failed" unless system(*(ibex + ["--warnings=all,error", "--algorithm=lalr", "-C", grammar]))
     File.open(automaton, "w") { |file| abort "generated parser is stale" unless system(*command, out: file) }
-    parser_command = [
-      "bundle", "exec", "ibex", "--warnings=all,error", "--algorithm=lalr", "-E", "-F",
+    File.open(verification, "w") do |file|
+      abort "automaton verification failed" unless system(*(ibex + ["verify", "--strict", "--format=json", automaton]), out: file)
+    end
+    File.open(metrics, "w") do |file|
+      abort "grammar metrics failed" unless system(*(ibex + ["metrics", "--algorithm=lalr", "--format=json", grammar]), out: file)
+    end
+    parser_command = ibex + [
+      "--warnings=all,error", "--algorithm=lalr", "-E", "-F",
       "--manifest=#{manifest}", "-o", parser, grammar
     ]
     abort "generated parser is stale" unless system(*parser_command)
+    unicode_environment = { "JSON5_UNICODE_OUTPUT" => unicode }
+    unicode_generator = [RbConfig.ruby, File.join(root, "script/generate_unicode_tables")]
+    abort "generated Unicode tables are stale" unless system(unicode_environment, *unicode_generator)
   end
 
-  _automaton_source, raw_digest, canonical_digest = GeneratedArtifacts.canonicalize_automaton(
+  automaton_source, raw_digest, canonical_digest = GeneratedArtifacts.canonicalize_automaton(
     File.read(automaton), root: root, replacements: { File.expand_path(automaton) => "docs/generated/json5.automaton.json" }
   )
   parser_source = GeneratedArtifacts.canonicalize_parser(
@@ -40,6 +59,17 @@ Dir.mktmpdir("json5-generated-check-") do |directory|
   manifest_document = JSON.parse(manifest_source)
   GeneratedArtifacts.replace_digest(manifest_document, raw_digest, canonical_digest)
   manifest_source = "#{JSON.pretty_generate(manifest_document)}\n"
+  verification_source = GeneratedArtifacts.canonicalize_report(
+    File.read(verification), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest,
+    replacements: { File.expand_path(automaton) => "docs/generated/json5.automaton.json" }
+  )
+  metrics_source = GeneratedArtifacts.canonicalize_report(
+    File.read(metrics), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest
+  )
   abort "generated parser is stale" unless parser_source == File.read(expected_parser)
   abort "generated parser manifest is stale" unless manifest_source == File.read(expected_manifest)
+  abort "generated automaton is stale" unless automaton_source == File.read(expected_automaton)
+  abort "generated verification is stale" unless verification_source == File.read(expected_verification)
+  abort "generated metrics are stale" unless metrics_source == File.read(expected_metrics)
+  abort "generated Unicode tables are stale" unless File.read(unicode) == File.read(expected_unicode)
 end

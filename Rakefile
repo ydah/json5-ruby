@@ -6,9 +6,14 @@ require "rspec/core/rake_task"
 RSpec::Core::RakeTask.new(:spec)
 
 task :generated do
-  ruby "script/generate_parser"
   ruby "script/check_generated"
-  ruby "script/generate_unicode_tables"
+end
+
+namespace :generated do
+  task :update do
+    ruby "script/generate_parser"
+    ruby "script/generate_unicode_tables"
+  end
 end
 
 task :conformance => :spec do
