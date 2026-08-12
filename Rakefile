@@ -5,4 +5,14 @@ require "rspec/core/rake_task"
 
 RSpec::Core::RakeTask.new(:spec)
 
+task :generated do
+  ruby "script/generate_parser"
+  ruby "script/check_generated"
+  ruby "script/generate_unicode_tables"
+end
+
+task :conformance => :spec do
+  ruby "script/update_conformance_report"
+end
+
 task default: :spec

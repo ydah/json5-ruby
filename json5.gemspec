@@ -22,6 +22,7 @@ Gem::Specification.new do |spec|
     "lib/**/*.rb",
     "lib/**/*.json",
     "docs/conformance-matrix.md",
+    "docs/conformance-report.md",
     "tool/sources.yml",
     "tool/unicode/README.md",
     "tool/unicode/checksums.txt",

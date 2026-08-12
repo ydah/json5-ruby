@@ -2,6 +2,9 @@
 # frozen_string_literal: true
 
 root = File.expand_path("..", __dir__)
+at_exit do
+  Dir[File.join(root, "lib/json5/.ibex-generation-*.lock")].each { |path| File.delete(path) }
+end
 command = [
   "bundle", "exec", "ibex",
   "--warnings=all,error",

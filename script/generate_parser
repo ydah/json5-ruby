@@ -11,6 +11,9 @@ automaton = File.join(root, "docs/generated/json5.automaton.json")
 verification = File.join(root, "docs/generated/json5.verify.json")
 metrics = File.join(root, "docs/generated/json5.metrics.json")
 FileUtils.mkdir_p(File.dirname(automaton))
+at_exit do
+  Dir[File.join(root, "lib/json5/.ibex-generation-*.lock")].each { |path| File.delete(path) }
+end
 
 ibex = ["bundle", "exec", "ibex"]
 run = ->(*args, out: $stdout) do
