@@ -10,9 +10,9 @@ command = [
   "--warnings=all,error",
   "--algorithm=lalr",
   "-E", "-F",
-  "--manifest=#{File.join(root, "lib/json5/generated_parser.ibex.json")}",
+  "--manifest=lib/json5/generated_parser.ibex.json",
   "--check",
-  "-o", File.join(root, "lib/json5/generated_parser.rb"),
-  File.join(root, "grammar/json5.y")
+  "-o", "lib/json5/generated_parser.rb",
+  "grammar/json5.y"
 ]
-abort "generated parser is stale" unless system(*command)
+Dir.chdir(root) { abort "generated parser is stale" unless system(*command) }
