@@ -45,6 +45,13 @@ RSpec.describe JSON5::Lexer do
     expect { tokens("'\\1'") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_escape") }
   end
 
+  it "counts complete comments against max_comment_bytes" do
+    expect { tokens("/**/1", limits: JSON5::Limits.new(max_comment_bytes: 3)) }
+      .to raise_error(JSON5::LimitError) { |error| expect(error.code).to eq("maximum_comment_size_exceeded") }
+    expect(tokens("/**/1", limits: JSON5::Limits.new(max_comment_bytes: 4)).map(&:kind))
+      .to eq([:NUMBER, :EOF])
+  end
+
   it "rejects invalid UTF-8" do
     source = "\xC3\x28".b.force_encoding(Encoding::UTF_8)
     expect { JSON5::Input.new(source) }.to raise_error(JSON5::EncodingError)

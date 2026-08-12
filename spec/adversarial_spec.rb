@@ -9,6 +9,15 @@ RSpec.describe "JSON5 safety boundaries" do
     expect { JSON5.parse("[1, 2]", limits: JSON5::Limits.new(max_container_entries: 1)) }.to raise_error(JSON5::LimitError)
   end
 
+  it "enforces number limits while scanning" do
+    input = JSON5::Input.new("123456", limits: JSON5::Limits.new(max_number_bytes: 2))
+    lexer = JSON5::Lexer.new(input, limits: JSON5::Limits.new(max_number_bytes: 2))
+    expect { lexer.next_token }.to raise_error(JSON5::LimitError) { |error|
+      expect(error.code).to eq("maximum_number_size_exceeded")
+    }
+    expect(input.index).to eq(3)
+  end
+
   it "keeps error excerpts bounded" do
     source = "1" * 10_000
     error = begin

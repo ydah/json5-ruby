@@ -15,8 +15,16 @@ RSpec.describe "JSON5 number lexing" do
   end
 
   it "rejects malformed boundaries" do
-    %w[01 1a 0x 1e +/*x*/1].each do |source|
+    %w[01 -00 -01 +00 +01 1a 0x 1e +/*x*/1].each do |source|
       expect { first_token(source) }.to raise_error(JSON5::Error)
+    end
+  end
+
+  it "accepts Unicode whitespace after a number" do
+    ["\u00a0", "\u2028", "\u2029", "\ufeff", "\u2003", "\u3000"].each do |space|
+      expect(JSON5.parse("1#{space}")).to eq(1)
+      expect(JSON5.parse("[1#{space}]")).to eq([1])
+      expect(JSON5.parse("{value: 1#{space}}")) .to eq("value" => 1)
     end
   end
 end

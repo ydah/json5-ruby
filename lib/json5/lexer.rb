@@ -125,6 +125,7 @@ module JSON5
     def scan_line_comment(start)
       input.consume_ascii(0x2f)
       input.consume_ascii(0x2f)
+      enforce_comment_limit(start)
       while !input.eof?
         codepoint, = input.peek_codepoint
         break if input.line_terminator?(codepoint)
@@ -137,10 +138,12 @@ module JSON5
     def scan_block_comment(start)
       input.consume_ascii(0x2f)
       input.consume_ascii(0x2a)
+      enforce_comment_limit(start)
       until input.eof?
         if input.peek_byte == 0x2a && input.peek_byte(1) == 0x2f
           input.consume_byte
           input.consume_byte
+          enforce_comment_limit(start)
           record_trivia(:block_comment, start)
           return
         end
@@ -325,15 +328,15 @@ module JSON5
     def scan_number
       start = input.mark
       if [0x2b, 0x2d].include?(input.peek_byte)
-        input.consume_byte
+        consume_number_byte(start)
         raw = scan_signed_number_body(start)
         return raw
       end
       if input.peek_byte == 0x2e
-        input.consume_byte
+        consume_number_byte(start)
         require_decimal_digits(start)
-        input.consume_byte while decimal_digit_byte?(input.peek_byte)
-        scan_decimal_tail
+        consume_number_byte(start) while decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail(start)
         check_number_boundary(start)
         enforce_number_limit(start)
         return input.byteslice(start.byte_offset)
@@ -343,7 +346,7 @@ module JSON5
 
     def scan_signed_number_body(start)
       if match_ascii_word?("Infinity") || match_ascii_word?("NaN")
-        input.consume_bytes(input.peek_byte == 0x49 ? 8 : 3)
+        consume_number_bytes(input.peek_byte == 0x49 ? 8 : 3, start)
         check_number_boundary(start)
         enforce_number_limit(start)
         return input.byteslice(start.byte_offset)
@@ -351,13 +354,21 @@ module JSON5
       if input.peek_byte == 0x30 && [0x78, 0x58].include?(input.peek_byte(1))
         scan_hex_body(start)
       elsif input.peek_byte == 0x2e
-        input.consume_byte
+        consume_number_byte(start)
         require_decimal_digits(start)
-        input.consume_byte while decimal_digit_byte?(input.peek_byte)
-        scan_decimal_tail
+        consume_number_byte(start) while decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail(start)
         check_number_boundary(start)
         enforce_number_limit(start)
         input.byteslice(start.byte_offset)
+      elsif input.peek_byte == 0x30
+        consume_number_byte(start)
+        raise_error("leading_zero", "leading zero is not allowed", start, LexError) if decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail(start)
+        raw = input.byteslice(start.byte_offset)
+        check_number_boundary(start)
+        enforce_number_limit(start)
+        raw
       elsif decimal_digit_byte?(input.peek_byte)
         scan_decimal_body(start)
       else
@@ -369,9 +380,9 @@ module JSON5
       if input.peek_byte == 0x30 && [0x78, 0x58].include?(input.peek_byte(1))
         scan_hex_body(start)
       elsif input.peek_byte == 0x30
-        input.consume_byte
+        consume_number_byte(start)
         raise_error("leading_zero", "leading zero is not allowed", start, LexError) if decimal_digit_byte?(input.peek_byte)
-        scan_decimal_tail
+        scan_decimal_tail(start)
         raw = input.byteslice(start.byte_offset)
         check_number_boundary(start)
         enforce_number_limit(start)
@@ -384,34 +395,34 @@ module JSON5
     end
 
     def scan_decimal_body(start)
-      input.consume_byte while decimal_digit_byte?(input.peek_byte)
-      scan_decimal_tail
+      consume_number_byte(start) while decimal_digit_byte?(input.peek_byte)
+      scan_decimal_tail(start)
       raw = input.byteslice(start.byte_offset)
       check_number_boundary(start)
       enforce_number_limit(start)
       raw
     end
 
-    def scan_decimal_tail
+    def scan_decimal_tail(start)
       if input.peek_byte == 0x2e
-        input.consume_byte
-        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+        consume_number_byte(start)
+        consume_number_byte(start) while decimal_digit_byte?(input.peek_byte)
       end
       if [0x65, 0x45].include?(input.peek_byte)
-        input.consume_byte
-        input.consume_byte if [0x2b, 0x2d].include?(input.peek_byte)
+        consume_number_byte(start)
+        consume_number_byte(start) if [0x2b, 0x2d].include?(input.peek_byte)
         require_decimal_digits(input.mark)
-        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+        consume_number_byte(start) while decimal_digit_byte?(input.peek_byte)
       end
     end
 
     def scan_hex_body(start)
-      input.consume_byte
-      input.consume_byte
+      consume_number_byte(start)
+      consume_number_byte(start)
       unless hex_digit_byte?(input.peek_byte)
         raise_error("invalid_number", "hexadecimal number requires at least one digit", start, LexError)
       end
-      input.consume_byte while hex_digit_byte?(input.peek_byte)
+      consume_number_byte(start) while hex_digit_byte?(input.peek_byte)
       raw = input.byteslice(start.byte_offset)
       check_number_boundary(start)
       enforce_number_limit(start)
@@ -423,15 +434,24 @@ module JSON5
     end
 
     def check_number_boundary(start)
-      byte = input.peek_byte
-      return unless byte
-      return unless identifier_start_byte?(byte) || decimal_digit_byte?(byte) || byte == 0x5c
+      return if input.eof?
+      codepoint, = input.peek_codepoint
+      return unless identifier_start_codepoint?(codepoint) || decimal_digit_byte?(codepoint) || input.peek_byte == 0x5c
       raise_error("invalid_number", "number is followed by an identifier character", start, LexError)
     end
 
     def enforce_number_limit(start)
       return unless @limits.max_number_bytes && input.index - start.byte_offset > @limits.max_number_bytes
       raise_error("maximum_number_size_exceeded", "number exceeds max_number_bytes", start, LimitError)
+    end
+
+    def consume_number_byte(start)
+      input.consume_byte
+      enforce_number_limit(start)
+    end
+
+    def consume_number_bytes(count, start)
+      count.times { consume_number_byte(start) }
     end
 
     def match_ascii_word?(word)
