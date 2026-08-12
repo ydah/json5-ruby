@@ -42,4 +42,9 @@ RSpec.describe "JSON5 number lexing" do
     huge = "0x1" + ("0" * 100_000)
     expect(JSON5.parse(huge, number_mode: :float)).to eq(Float::INFINITY)
   end
+
+  it "rounds hexadecimal binary64 ties to an even significand" do
+    expect(JSON5.parse("0x20000000000001", number_mode: :float)).to eq(2.0**53)
+    expect(JSON5.parse("0x20000000000003", number_mode: :float)).to eq((2.0**53) + 4)
+  end
 end

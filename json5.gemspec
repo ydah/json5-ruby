@@ -17,6 +17,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir[
     "LICENSE.txt",
     "README.md",
+    "SECURITY.md",
     "NOTICE",
     "grammar/**/*.y",
     "lib/**/*.rb",

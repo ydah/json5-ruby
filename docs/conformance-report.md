@@ -5,8 +5,8 @@ Generated from `docs/conformance-matrix.md`.
 - JSON5 specification: 1.0.0 (`36f9418ed339580e362eb370fd084a235e361b8e`)
 - ECMAScript lexical baseline: 5.1 / Unicode 3.0.0
 - Ibex: 0.3.0, embedded Pure Ruby parser
-- Matrix rows: 19
-- Covered: 19
+- Matrix rows: 24
+- Covered: 24
 - Planned: 0
 - Blocked: 0
 - Generated automaton conflicts: 0
