@@ -63,7 +63,7 @@ cases:
     modes: [error]
     iterations: 15
     warmup: 3
-    batch: 1000
+    batch: 5000
     rounds: 6
   - id: invalid-middle
     file: invalid-middle.json5
