@@ -57,9 +57,12 @@ begin
       result.dig("environment", "rubyopt") == "" && result.dig("environment", "malloc_conf") == ""
   end
 
-  revision, stderr, status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
-  abort "cannot resolve release revision: #{stderr}" unless status.success?
-  current_revision = revision.strip
+  current_revision = nil
+  unless options.key?(:release_revision) && options.key?(:harness_revision)
+    revision, stderr, status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
+    abort "cannot resolve release revision: #{stderr}" unless status.success?
+    current_revision = revision.strip
+  end
   revision = options.fetch(:release_revision, current_revision)
   harness_revision = options.fetch(:harness_revision, current_revision)
   baseline = File.read(File.join(root, "benchmark/baseline.commit")).strip

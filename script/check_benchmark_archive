@@ -5,6 +5,7 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 require_relative "benchmark_archive"
+require_relative "git_archive"
 
 root = File.expand_path("..", __dir__)
 archive = File.expand_path(ARGV.fetch(0) { abort "usage: script/check_benchmark_archive EVIDENCE.tar.gz" })
@@ -14,27 +15,36 @@ begin
 revision, revision_error, revision_status = Open3.capture3("git", "-C", root, "rev-parse", "HEAD")
 abort "cannot resolve release revision: #{revision_error}" unless revision_status.success?
 revision = revision.strip
+trusted_builder_path = File.join(root, "benchmark/trusted_builder.commit")
+abort "trusted benchmark builder is not pinned" unless File.file?(trusted_builder_path)
+trusted_builder = File.read(trusted_builder_path).strip
+abort "trusted benchmark builder is invalid" unless trusted_builder.match?(/\A[0-9a-f]{40}\z/)
 
 verification = [
   "gh", "attestation", "verify", archive,
   "--repo", "ydah/json5",
   "--signer-workflow", "ydah/json5/.github/workflows/benchmark-gate.yml",
-  "--source-ref", "refs/heads/main",
-  "--source-digest", revision,
-  "--signer-digest", revision
+  "--source-ref", "refs/tags/benchmark-builder-v1",
+  "--source-digest", trusted_builder,
+  "--signer-digest", trusted_builder
 ]
 abort "benchmark evidence attestation is invalid" unless system(*verification)
 
 Dir.mktmpdir("json5-benchmark-evidence-") do |directory|
   BenchmarkArchive.extract!(archive, directory)
+  builder_root = File.join(directory, "trusted-builder")
+  GitArchive.extract!(root, trusted_builder, builder_root)
 
   evidence = File.join(directory, "benchmark-gate", "evidence.json")
   abort "benchmark evidence archive has no evidence.json" unless File.file?(evidence)
   abort "benchmark evidence validation failed" unless
-    system(RbConfig.ruby, File.join(root, "script/check_benchmark_evidence"), evidence)
+    system(
+      RbConfig.ruby, File.join(builder_root, "script/check_benchmark_evidence"),
+      "--release-revision=#{revision}", "--harness-revision=#{trusted_builder}", evidence
+    )
 end
 
 puts "attested benchmark release archive: verified"
-rescue BenchmarkArchive::ArchiveError, SystemCallError => error
+rescue BenchmarkArchive::ArchiveError, GitArchive::ArchiveError, SystemCallError => error
   abort error.message
 end
