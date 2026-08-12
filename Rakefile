@@ -17,7 +17,13 @@ namespace :generated do
 end
 
 task :conformance => :spec do
-  ruby "script/update_conformance_report"
+  ruby "script/check_conformance"
+end
+
+namespace :conformance do
+  task :update do
+    ruby "script/update_conformance_report"
+  end
 end
 
 task default: :spec

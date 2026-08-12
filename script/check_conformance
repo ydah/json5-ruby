@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "digest"
+require "rbconfig"
+require "yaml"
+
+root = File.expand_path("..", __dir__)
+matrix_path = File.join(root, "docs/conformance-matrix.md")
+sources_path = File.join(root, "tool/sources.yml")
+unicode_path = File.join(root, "tool/unicode/UnicodeData-3.0.0.txt")
+report_script = File.join(root, "script/update_conformance_report")
+
+rows = File.readlines(matrix_path).filter_map do |line|
+  next unless line.start_with?("|") && !line.start_with?("|---")
+  fields = line.split("|").map(&:strip)
+  next if fields[1] == "ID"
+  fields
+end
+abort "conformance matrix is empty" if rows.empty?
+
+allowed_statuses = %w[planned implemented covered blocked not-applicable].freeze
+rows.each do |fields|
+  identifier = fields.fetch(1)
+  status = fields.fetch(-2)
+  abort "unknown conformance status #{status.inspect} for #{identifier}" unless allowed_statuses.include?(status)
+  abort "conformance row #{identifier} is not covered" unless status == "covered"
+end
+
+sources = YAML.safe_load_file(sources_path)
+%w[json5 ecmascript ibex unicode].each do |name|
+  section = sources.fetch(name)
+  abort "source provenance #{name} is incomplete" if section.values.any?(&:nil?)
+end
+expected_unicode = sources.fetch("unicode").fetch("sha256")
+actual_unicode = Digest::SHA256.file(unicode_path).hexdigest
+abort "UnicodeData checksum mismatch" unless actual_unicode == expected_unicode
+
+abort "conformance report is stale" unless system(RbConfig.ruby, report_script, "--check")
