@@ -16,7 +16,12 @@ RSpec.describe "JSON5 1.0.0 specification-derived conformance fixtures" do
   ERROR_CLASSES = {
     "encoding" => JSON5::EncodingError,
     "lex" => JSON5::LexError,
-    "parse" => JSON5::ParseError
+    "parse" => JSON5::ParseError,
+    "conversion" => JSON5::ConversionError
+  }.freeze
+  OPTION_VALUES = {
+    "string_mode" => { "code_units" => :code_units },
+    "number_mode" => { "float" => :float }
   }.freeze
 
   def fixture_source(relative_path)
@@ -45,9 +50,45 @@ RSpec.describe "JSON5 1.0.0 specification-derived conformance fixtures" do
     when "string_codepoints_sequence"
       expect(actual).to be_an(Array)
       expect(actual.map { |string| string.codepoints }).to eq(expectation.fetch("value"))
+    when "utf16_code_units"
+      expect(actual).to be_a(JSON5::ECMAString)
+      expect(actual.code_units).to eq(expectation.fetch("value"))
+    when "float_bits"
+      expect(actual).to be_a(Float)
+      expect([actual].pack("G").unpack1("H*")).to eq(expectation.fetch("value"))
     else
       raise ArgumentError, "unsupported assertion type: #{expectation.fetch("type").inspect}"
     end
+  end
+
+  def parse_options(fixture)
+    fixture.fetch("options", {}).to_h do |name, value|
+      [name.to_sym, OPTION_VALUES.fetch(name).fetch(value)]
+    end
+  end
+
+  def expect_duplicate_policies(source, expectation)
+    %w[last first].each do |policy|
+      actual = JSON5.parse(
+        source,
+        duplicate_keys: policy.to_sym,
+        diagnostics: :ignore,
+        limits: JSON5::Limits.unbounded
+      )
+      expect(actual).to eq(expectation.fetch(policy))
+    end
+
+    preserved = JSON5.parse(
+      source,
+      duplicate_keys: :preserve,
+      diagnostics: :ignore,
+      limits: JSON5::Limits.unbounded
+    )
+    expect(preserved).to be_a(JSON5::ObjectValue)
+    expect(preserved.members.map { |member| [member.key, member.value] }).to eq(expectation.fetch("preserve"))
+    expect do
+      JSON5.parse(source, duplicate_keys: :error, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
+    end.to raise_error(JSON5::DuplicateKeyError) { |error| expect(error.code).to eq(expectation.fetch("error_code")) }
   end
 
   CASES.each do |fixture|
@@ -65,13 +106,19 @@ RSpec.describe "JSON5 1.0.0 specification-derived conformance fixtures" do
         end.to raise_error(error_class) { |raised| expect(raised.code).to eq(error.fetch("code")) }
       else
         diagnostics = []
+        expectation = fixture.fetch("expectation")
+        if expectation.fetch("type") == "duplicate_policies"
+          expect_duplicate_policies(source, expectation)
+          next
+        end
         actual = JSON5.parse(
           source,
           diagnostics: diagnostics,
-          limits: JSON5::Limits.unbounded
+          limits: JSON5::Limits.unbounded,
+          **parse_options(fixture)
         )
 
-        expect_typed_value(actual, fixture.fetch("expectation"))
+        expect_typed_value(actual, expectation)
         expected_diagnostics = fixture.fetch("diagnostics", [])
         expect(diagnostics.length).to eq(expected_diagnostics.length)
         diagnostics.zip(expected_diagnostics).each do |diagnostic, expected|

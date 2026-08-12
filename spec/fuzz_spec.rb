@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "set"
+require "digest"
 require "yaml"
 
 module DeterministicJSON5Fuzz
@@ -26,7 +27,7 @@ module DeterministicJSON5Fuzz
 
   class Generator
     SCALAR_KINDS = %w[null boolean string number].freeze
-    STRING_VALUES = ["alpha", "line\nbreak", "A/B", "quote'\"", "café"].freeze
+    STRING_VALUES = ["alpha", "line\nbreak", "A/B", "quote'\"", "café", "line\u2028separator", "paragraph\u2029separator"].freeze
     COMMENT_FORMS = %i[block line].freeze
 
     def initialize(seed:, max_depth:, max_width:, feature_weights:, feature_rates:)
@@ -179,7 +180,7 @@ module DeterministicJSON5Fuzz
     def string_node(value = STRING_VALUES.sample(random: @random))
       delimiter = @random.rand(2).zero? ? "'" : '"'
       features = Set[delimiter == "'" ? :single_quote : :double_quote]
-      encoded = value.each_codepoint.map do |codepoint|
+      encoded_parts = value.each_codepoint.map do |codepoint|
         character = codepoint.chr(Encoding::UTF_8)
         if character == delimiter || character == "\\"
           features << :escape
@@ -187,11 +188,20 @@ module DeterministicJSON5Fuzz
         elsif character == "\n"
           features << :named_escape
           "\\n"
+        elsif codepoint == 0x2028
+          features << :unescaped_line_separator
+          character
+        elsif codepoint == 0x2029
+          features << :unescaped_paragraph_separator
+          character
         elsif codepoint < 0x80 && chance?("escape")
           features << :escape
-          if @random.rand(2).zero?
+          if @random.rand(3).zero?
             features << :hex_escape
             format("\\x%02X", codepoint)
+          elsif !character.match?(/[0-9]/) && !"bfnrtv0xu".include?(character)
+            features << :non_special_escape
+            "\\#{character}"
           else
             features << :unicode_escape
             format("\\u%04X", codepoint)
@@ -199,7 +209,12 @@ module DeterministicJSON5Fuzz
         else
           character
         end
-      end.join
+      end
+      if encoded_parts.length > 1 && chance?("escape") && @random.rand(3).zero?
+        encoded_parts.insert(@random.rand(1...encoded_parts.length), "\\\n")
+        features << :line_continuation
+      end
+      encoded = encoded_parts.join
       Node.new(source: "#{delimiter}#{encoded}#{delimiter}", expected: value, features: features)
     end
 
@@ -211,17 +226,19 @@ module DeterministicJSON5Fuzz
       when 1
         digit = @random.rand(1..9)
         source = ".#{digit}"
-        Node.new(source: source, expected: source.to_f, features: Set[:decimal, :leading_dot])
+        Node.new(source: source, expected: Rational(digit, 10).to_f, features: Set[:decimal, :leading_dot])
       when 2
         integer = @random.rand(1..500)
         source = "#{integer}."
-        Node.new(source: source, expected: source.to_f, features: Set[:decimal, :trailing_dot])
+        Node.new(source: source, expected: integer.to_f, features: Set[:decimal, :trailing_dot])
       when 3
         mantissa = @random.rand(1..20)
         exponent = @random.rand(0..8)
         sign = @random.rand(2).zero? ? "+" : "-"
         source = "#{mantissa}e#{sign}#{exponent}"
-        Node.new(source: source, expected: source.to_f, features: Set[:decimal, :exponent])
+        signed_exponent = sign == "-" ? -exponent : exponent
+        expected = (mantissa * (Rational(10)**signed_exponent)).to_f
+        Node.new(source: source, expected: expected, features: Set[:decimal, :exponent])
       when 4
         integer = @random.rand(1..0xffff)
         sign = @random.rand(2).zero? ? "" : "-"
@@ -280,7 +297,8 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
   REQUIRED_FEATURES = %i[
     array object comment block_comment line_comment unquoted_identifier unicode_identifier
     quoted_member_name single_quote double_quote hex_escape unicode_escape trailing_comma
-    leading_dot trailing_dot exponent hex infinity nan negative_zero
+    leading_dot trailing_dot exponent hex infinity nan negative_zero line_continuation
+    unescaped_line_separator unescaped_paragraph_separator non_special_escape
   ].freeze
 
   def expect_equivalent(actual, expected, context)
@@ -311,6 +329,7 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
   it "parses reproducible JSON5-feature-rich values" do
     config = DeterministicJSON5Fuzz::CONFIG
     observed_features = Set.new
+    corpus_digest = Digest::SHA256.new
 
     config.fetch("seeds").each do |seed|
       generator = DeterministicJSON5Fuzz::Generator.new(
@@ -324,6 +343,7 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
       config.fetch("iterations_per_seed").times do |iteration|
         generated = generator.generate
         context = "seed=#{seed} iteration=#{iteration}\nsource=#{generated.source.dump}"
+        corpus_digest << [generated.source.bytesize].pack("Q>") << generated.source.b
         actual = begin
           JSON5.parse(generated.source, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
         rescue StandardError => error
@@ -338,6 +358,30 @@ RSpec.describe "deterministic JSON5 grammar fuzzing" do
 
     missing = REQUIRED_FEATURES - observed_features.to_a
     expect(missing).to be_empty, "configured seeds did not cover features: #{missing.join(", ")}"
+    expect(corpus_digest.hexdigest).to eq(config.fetch("corpus_sha256"))
+  end
+
+  it "preserves values across syntax-equivalent JSON5 renderings" do
+    random = Random.new(0x51A7E)
+    100.times do |iteration|
+      key = "key#{iteration}"
+      value = Array.new(4) { (0x41 + random.rand(26)).chr }.join
+      escaped_key = "\\u006B#{key.delete_prefix('k')}"
+      hex_value = value.bytes.map { |byte| format("\\x%02X", byte) }.join
+      unicode_value = value.bytes.map { |byte| format("\\u%04X", byte) }.join
+      expected = { key => value }
+      variants = [
+        "{#{key}: '#{value}'}",
+        "/* before */ { '#{key}' /* colon */ : \"#{value}\", } // after",
+        "{#{escaped_key}: '#{hex_value}'}",
+        "{\"#{key}\": \"#{unicode_value}\"}"
+      ]
+
+      variants.each do |source|
+        expect(JSON5.parse(source, diagnostics: :ignore, limits: JSON5::Limits.unbounded))
+          .to eq(expected), "iteration=#{iteration} source=#{source.dump}"
+      end
+    end
   end
 
   it "rejects every single-edit invalid mutation" do

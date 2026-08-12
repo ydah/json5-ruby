@@ -47,9 +47,21 @@ fixtures = manifest.fetch("cases")
 abort "conformance fixture manifest is empty" unless fixtures.is_a?(Array) && !fixtures.empty?
 
 id_pattern = /\A[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\z/
-allowed_assertions = %w[equal infinity nan negative_zero string_codepoints_sequence].freeze
-allowed_error_classes = %w[encoding lex parse].freeze
+allowed_assertions = %w[
+  equal infinity nan negative_zero string_codepoints_sequence utf16_code_units
+  float_bits duplicate_policies
+].freeze
+allowed_error_classes = %w[encoding lex parse conversion].freeze
 required_provenance = %w[standard version section url basis].freeze
+provenance_contracts = {
+  "JSON5" => { "version" => "1.0.0", "url_prefix" => "https://spec.json5.org/" },
+  "ECMAScript" => { "version" => "5.1", "url_prefix" => "https://262.ecma-international.org/5.1/" }
+}.freeze
+allowed_bases = %w[derived adapted-example].freeze
+allowed_options = {
+  "string_mode" => %w[code_units],
+  "number_mode" => %w[float]
+}.freeze
 referenced_sources = []
 ids = fixtures.map do |fixture|
   abort "fixture entry must be a mapping" unless fixture.is_a?(Hash)
@@ -72,14 +84,37 @@ ids = fixtures.map do |fixture|
     value = provenance[field]
     abort "fixture #{id} provenance #{field} is missing" unless value.is_a?(String) && !value.empty?
   end
-  abort "fixture #{id} provenance URL must use HTTPS" unless provenance.fetch("url").start_with?("https://")
+  contract = provenance_contracts[provenance.fetch("standard")]
+  abort "fixture #{id} has unknown provenance standard" unless contract
+  abort "fixture #{id} has unsupported provenance version" unless provenance.fetch("version") == contract.fetch("version")
+  abort "fixture #{id} has untrusted provenance URL" unless provenance.fetch("url").start_with?(contract.fetch("url_prefix"))
+  abort "fixture #{id} has unknown provenance basis" unless allowed_bases.include?(provenance.fetch("basis"))
 
   if kind == "positive"
+    options = fixture.fetch("options", {})
+    abort "fixture #{id} options must be a mapping" unless options.is_a?(Hash)
+    abort "fixture #{id} has unsupported options" unless (options.keys - allowed_options.keys).empty?
+    options.each do |name, value|
+      abort "fixture #{id} option #{name} is unsupported" unless allowed_options.fetch(name).include?(value)
+    end
     assertion = fixture.fetch("expectation")
     assertion_type = assertion.fetch("type")
     abort "fixture #{id} has unsafe assertion type #{assertion_type.inspect}" unless allowed_assertions.include?(assertion_type)
     abort "fixture #{id} equal assertion has no value" if assertion_type == "equal" && !assertion.key?("value")
     abort "fixture #{id} infinity sign must be -1 or 1" if assertion_type == "infinity" && ![-1, 1].include?(assertion["sign"])
+    if assertion_type == "utf16_code_units"
+      units = assertion["value"]
+      abort "fixture #{id} UTF-16 units are invalid" unless units.is_a?(Array) &&
+        units.all? { |unit| unit.is_a?(Integer) && unit.between?(0, 0xffff) }
+    end
+    if assertion_type == "float_bits"
+      abort "fixture #{id} float bits are invalid" unless assertion["value"].is_a?(String) &&
+        assertion.fetch("value").match?(/\A[0-9a-f]{16}\z/)
+    end
+    if assertion_type == "duplicate_policies"
+      required = %w[last first preserve error_code]
+      abort "fixture #{id} duplicate policy assertion is incomplete" unless (required - assertion.keys).empty?
+    end
 
     diagnostics = fixture.fetch("diagnostics", [])
     abort "fixture #{id} diagnostics must be an array" unless diagnostics.is_a?(Array)
@@ -94,18 +129,44 @@ ids = fixtures.map do |fixture|
     abort "fixture #{id} has unsafe error class" unless allowed_error_classes.include?(error["class"])
     abort "fixture #{id} error code is missing" unless error["code"].is_a?(String) && error["code"].match?(/\A[a-z][a-z0-9_]*\z/)
   end
-  abort "fixture #{id} is not referenced by the conformance matrix" unless matrix.include?("`#{id}`")
-
   id
 end
 duplicates = ids.tally.select { |_id, count| count > 1 }.keys
 abort "duplicate conformance fixture IDs: #{duplicates.join(", ")}" unless duplicates.empty?
+fixtures_by_id = fixtures.to_h { |fixture| [fixture.fetch("id"), fixture] }
+matrix_references = {}
+rows.each do |fields|
+  row_id = fields.fetch(1)
+  { "positive" => fields.fetch(4), "negative" => fields.fetch(5) }.each do |kind, cell|
+    cell.scan(/`([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)`/).flatten.each do |fixture_id|
+      abort "fixture #{fixture_id} is referenced more than once in the matrix" if matrix_references.key?(fixture_id)
+      matrix_references[fixture_id] = { "kind" => kind, "row" => row_id }
+    end
+  end
+end
+fixtures_by_id.each do |id, fixture|
+  reference = matrix_references[id]
+  abort "fixture #{id} is not referenced in a matrix test column" unless reference
+  abort "fixture #{id} is in the wrong matrix column" unless reference.fetch("kind") == fixture.fetch("kind")
+end
+unknown_references = matrix_references.keys - fixtures_by_id.keys
+abort "matrix references unknown fixtures: #{unknown_references.join(", ")}" unless unknown_references.empty?
 fixture_sources = Dir.glob(File.join(fixture_root, "**/*.json5")).sort
 unlisted_sources = fixture_sources - referenced_sources.sort
 abort "conformance sources missing manifest entries: #{unlisted_sources.join(", ")}" unless unlisted_sources.empty?
 
+comment_eol = File.binread(File.join(fixture_root, "comments/COMMENT-EOL-001-line-terminators.json5"))
+abort "line-comment fixture is missing CRLF" unless comment_eol.include?("\r\n")
+abort "line-comment fixture is missing lone CR" unless comment_eol.match?(/\r(?!\n)/)
+abort "line-comment fixture is missing LS" unless comment_eol.include?("\u2028".b)
+abort "line-comment fixture is missing PS" unless comment_eol.include?("\u2029".b)
+abort "line-comment fixture is missing EOF termination" unless comment_eol.end_with?("// EOF".b)
+
 fuzz = safe_yaml.call(fuzz_path)
 abort "unsupported fuzz configuration version" unless fuzz.fetch("fuzz_version") == 1
+corpus_sha256 = fuzz.fetch("corpus_sha256")
+abort "fuzz corpus SHA-256 is invalid" unless corpus_sha256.is_a?(String) &&
+  corpus_sha256.match?(/\A[0-9a-f]{64}\z/)
 seeds = fuzz.fetch("seeds")
 abort "fuzz seeds must be unique non-negative integers" unless
   seeds.is_a?(Array) && !seeds.empty? && seeds.uniq == seeds && seeds.all? { |seed| seed.is_a?(Integer) && seed >= 0 }
@@ -135,6 +196,23 @@ sources = safe_yaml.call(sources_path)
   section = sources.fetch(name)
   abort "source provenance #{name} is incomplete" if section.values.any?(&:nil?)
 end
+json5_source = sources.fetch("json5")
+abort "JSON5 source version is invalid" unless json5_source.fetch("specification_version") == "1.0.0"
+abort "JSON5 specification URL is invalid" unless json5_source.fetch("specification_url") == "https://spec.json5.org/"
+abort "JSON5 source repository is invalid" unless json5_source.fetch("source_repository") == "https://github.com/json5/json5-spec"
+abort "JSON5 source path is invalid" unless json5_source.fetch("source_path") == "src/index.html"
+abort "JSON5 source blob is invalid" unless json5_source.fetch("source_blob") == "36f9418ed339580e362eb370fd084a235e361b8e"
+ecmascript_source = sources.fetch("ecmascript")
+abort "ECMAScript source version is invalid" unless ecmascript_source.fetch("version") == "5.1"
+abort "ECMAScript source URL is invalid" unless ecmascript_source.fetch("url") == "https://262.ecma-international.org/5.1/"
+ibex_source = sources.fetch("ibex")
+abort "Ibex source version is invalid" unless ibex_source.fetch("version") == "0.3.0"
+abort "Ibex source repository is invalid" unless ibex_source.fetch("repository") == "https://github.com/ydah/ibex"
+abort "Ibex release is invalid" unless ibex_source.fetch("release") == "https://github.com/ydah/ibex/releases/tag/v0.3.0"
+unicode_source = sources.fetch("unicode")
+abort "Unicode profile is invalid" unless unicode_source.fetch("identifier_profile") == "ECMAScript 5.1 baseline"
+abort "Unicode version is invalid" unless unicode_source.fetch("data_version") == "3.0.0"
+abort "Unicode source URL is invalid" unless unicode_source.fetch("source_url") == "https://www.unicode.org/Public/3.0-Update/UnicodeData-3.0.0.txt"
 expected_unicode = sources.fetch("unicode").fetch("sha256")
 actual_unicode = Digest::SHA256.file(unicode_path).hexdigest
 abort "UnicodeData checksum mismatch" unless actual_unicode == expected_unicode

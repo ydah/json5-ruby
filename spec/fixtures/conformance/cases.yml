@@ -106,12 +106,12 @@ cases:
       basis: derived
 
   - id: COMMENT-EOL-001
-    description: Single-line comments terminate at LF, CRLF, or LS.
+    description: Single-line comments terminate at LF, CRLF, CR, LS, PS, or EOF.
     kind: positive
     source_file: comments/COMMENT-EOL-001-line-terminators.json5
     expectation:
       type: equal
-      value: [1, 2, 3, 4]
+      value: [1, 2, 3, 4, 5, 6]
     provenance:
       standard: JSON5
       version: "1.0.0"
@@ -214,6 +214,22 @@ cases:
       url: https://spec.json5.org/#strings
       basis: derived
 
+  - id: STRING-LONE-SURROGATE-001
+    description: Code-unit mode preserves a lone high surrogate exactly.
+    kind: positive
+    source_file: strings/STRING-LONE-SURROGATE-001-code-units.json5
+    options:
+      string_mode: code_units
+    expectation:
+      type: utf16_code_units
+      value: [55296]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
+      basis: derived
+
   - id: NUMBER-DECIMAL-001
     description: Leading-dot, trailing-dot, and exponent decimal forms are accepted.
     kind: positive
@@ -280,6 +296,39 @@ cases:
       version: "1.0.0"
       section: Numbers
       url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-FLOAT-BITS-001
+    description: Negative floating-point zero preserves its IEEE 754 bit pattern.
+    kind: positive
+    source_file: numbers/NUMBER-FLOAT-BITS-001-negative-zero.json5
+    options:
+      number_mode: float
+    expectation:
+      type: float_bits
+      value: "8000000000000000"
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: OBJECT-DUPLICATE-001
+    description: Every duplicate-member policy has a typed expected result.
+    kind: positive
+    source_file: object/OBJECT-DUPLICATE-001-policies.json5
+    expectation:
+      type: duplicate_policies
+      last: {a: 2}
+      first: {a: 1}
+      preserve: [[a, 1], [a, 2]]
+      error_code: duplicate_key
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Objects
+      url: https://spec.json5.org/#objects
       basis: derived
 
   - id: TEXT-TRAILING-001
@@ -420,4 +469,18 @@ cases:
       version: "5.1"
       section: 7.6 Identifier Names
       url: https://262.ecma-international.org/5.1/#sec-7.6
+      basis: derived
+
+  - id: STRING-LONE-SURROGATE-002
+    description: Default Ruby-string conversion rejects a lone surrogate losslessly.
+    kind: negative
+    source_file: invalid/STRING-LONE-SURROGATE-002-default.json5
+    error:
+      class: conversion
+      code: lone_surrogate
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
       basis: derived
