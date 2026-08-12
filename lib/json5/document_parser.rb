@@ -42,6 +42,10 @@ module JSON5
       @eof_token = token if token.kind == :EOF
     end
 
+    def retain_punctuation_tokens?
+      true
+    end
+
     def string(value)
       scalar_string(take_value_token(value))
     end
@@ -166,7 +170,6 @@ module JSON5
       NumberNode.new(
         classification: classification,
         sign: value.raw.start_with?("-") ? :- : value.raw.start_with?("+") ? :+ : nil,
-        lexeme: token.raw,
         source: @source,
         start_byte: token.start_byte,
         end_byte: token.end_byte,

@@ -161,7 +161,7 @@ module JSON5
 
     def self.limit_excerpt(source, chunk, byte_offset, radius: 40)
       start_byte = [byte_offset - radius, 0].max
-      finish_byte = byte_offset + radius
+      finish_byte = byte_offset + 1
       excerpt = String.new(encoding: Encoding::BINARY)
       if start_byte < source.bytesize
         excerpt << source.byteslice(start_byte...[finish_byte, source.bytesize].min).to_s.b

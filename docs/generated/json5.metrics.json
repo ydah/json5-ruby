@@ -2,7 +2,7 @@
   "ibex_report": "metrics",
   "schema_version": 1,
   "algorithm": "lalr1",
-  "grammar_digest": "sha256:b2a526bde161a6db280ac733770e45bd258bd759b28f2fc4d76a90578048576d",
+  "grammar_digest": "sha256:ad3f3c01a5895b10f17bd4c512aa8f073f651d9b7a623a6df9a4b5536c5d1a18",
   "symbols": {
     "terminals": 16,
     "nonterminals": 8

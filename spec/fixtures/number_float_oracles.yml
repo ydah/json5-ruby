@@ -1,0 +1,29 @@
+oracle: IEEE 754-2019 binary64 roundTiesToEven boundaries; expected_bits are fixed hexadecimal encodings
+cases:
+  - id: largest-finite-hex-integer
+    construction: largest_finite
+    expected_bits: "7fefffffffffffff"
+  - id: largest-finite-with-long-sticky-tail
+    construction: largest_finite_plus_one
+    expected_bits: "7fefffffffffffff"
+  - id: immediately-below-overflow-midpoint
+    construction: before_overflow_midpoint
+    expected_bits: "7fefffffffffffff"
+  - id: overflow-midpoint
+    construction: overflow_midpoint
+    expected_bits: "7ff0000000000000"
+  - id: smallest-normal-decimal
+    source: "2.2250738585072014e-308"
+    expected_bits: "0010000000000000"
+  - id: largest-subnormal-decimal
+    source: "2.225073858507201e-308"
+    expected_bits: "000fffffffffffff"
+  - id: smallest-subnormal-decimal
+    source: "5e-324"
+    expected_bits: "0000000000000001"
+  - id: positive-underflow
+    source: "2e-324"
+    expected_bits: "0000000000000000"
+  - id: negative-underflow
+    source: "-2e-324"
+    expected_bits: "8000000000000000"

@@ -60,9 +60,11 @@ module JSON5
       skip_trivia
       @last_token_container = current_container
       @last_token_nesting_depth = @nesting_depth
-      start = input.mark
+      start_byte = input.index
+      start_line = input.line
+      start_column = input.column
       kind, value = scan_token
-      finish_token(kind, value, start)
+      finish_token(kind, value, start_byte, start_line, start_column)
     end
 
     private
@@ -79,16 +81,17 @@ module JSON5
       raise_error("unexpected_character", "unexpected character", input.mark, LexError)
     end
 
-    def finish_token(kind, value, start)
+    def finish_token(kind, value, start_byte, start_line, start_column)
       token = Token.new(
         kind,
         value,
-        start.byte_offset,
+        start_byte,
         input.index,
-        start.line,
-        start.column,
-        input.byteslice(start.byte_offset),
-        (@preserve_trivia ? @leading_trivia.freeze : EMPTY_TRIVIA)
+        start_line,
+        start_column,
+        nil,
+        (@preserve_trivia ? @leading_trivia.freeze : EMPTY_TRIVIA),
+        source: input.source
       )
       @last_token = token
       @leading_trivia = []
@@ -125,18 +128,20 @@ module JSON5
 
     def skip_trivia
       loop do
-        start = input.mark
         if whitespace?
+          start = input.mark
           input.consume_codepoint
           record_trivia(:whitespace, start)
           next
         end
         unless (ascii_flags(input.peek_byte) & ASCII_SLASH).zero?
           if input.peek_byte(1) == 0x2f
+            start = input.mark
             scan_line_comment(start)
             next
           end
           if input.peek_byte(1) == 0x2a
+            start = input.mark
             scan_block_comment(start)
             next
           end
@@ -200,14 +205,19 @@ module JSON5
     def scan_identifier
       start = input.mark
       units = []
-      consume_identifier_character(units, first: true)
-      consume_identifier_character(units, first: false) while identifier_continuation?
-      raw = input.byteslice(start.byte_offset)
+      escaped = consume_identifier_character(units, first: true)
+      while identifier_continuation?
+        escaped = consume_identifier_character(units, first: false) || escaped
+      end
       name = ECMAString.new(units)
-      if KEYWORDS.key?(raw) && raw.ascii_only?
-        kind = KEYWORDS.fetch(raw)
+      kind = keyword_kind(start.byte_offset, input.index) unless escaped
+      if kind
         enforce_number_limit(start) if %i[INFINITY NAN].include?(kind)
-        value = %i[INFINITY NAN].include?(kind) ? NumberValue.new(raw) : name
+        value = if %i[INFINITY NAN].include?(kind)
+                  NumberValue.new(input.byteslice(start.byte_offset))
+                else
+                  name
+                end
         return [kind, value]
       end
       [:IDENTIFIER_NAME, name]
@@ -220,7 +230,7 @@ module JSON5
         valid = first ? UnicodeTables.identifier_start?(unit) : UnicodeTables.identifier_part?(unit)
         raise_error("invalid_identifier_character", "escaped character is not valid in IdentifierName", start, LexError) unless valid
         units << unit
-        return
+        return true
       end
       codepoint, = input.peek_codepoint
       input.consume_codepoint
@@ -230,6 +240,16 @@ module JSON5
       valid = first ? identifier_start_codepoint?(codepoint) : identifier_part_codepoint?(codepoint)
       raise_error("invalid_identifier_character", "character is not valid in IdentifierName", start, LexError) unless valid
       units << codepoint
+      false
+    end
+
+    def keyword_kind(start_byte, end_byte)
+      length = end_byte - start_byte
+      KEYWORDS.each do |word, kind|
+        next unless word.bytesize == length
+        return kind if word.bytes.each_with_index.all? { |byte, index| input.source.getbyte(start_byte + index) == byte }
+      end
+      nil
     end
 
     def consume_identifier_escape

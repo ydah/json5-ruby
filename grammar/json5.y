@@ -2,6 +2,7 @@ class JSON5::GeneratedParser
 token STRING NUMBER IDENTIFIER_NAME TRUE FALSE NULL INFINITY NAN
 start json5_text
 expect 0
+options no_result_var
 rule
   json5_text
     : value { result = val[0] }
@@ -63,6 +64,11 @@ def next_token
   @builder.observe_token(token)
   return false if token.kind == :EOF
 
-  [token.kind, token.kind.is_a?(String) ? token : token.value]
+  payload = if token.kind.is_a?(String)
+              @builder.retain_punctuation_tokens? ? token : nil
+            else
+              token.value
+            end
+  [token.kind, payload]
 end
 ---- footer

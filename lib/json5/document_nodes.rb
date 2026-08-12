@@ -34,14 +34,15 @@ module JSON5
   end
 
   class NumberNode < Node
-    attr_reader :classification, :sign, :lexeme
+    attr_reader :classification, :sign
 
-    def initialize(classification:, sign:, lexeme:, **attributes)
+    def initialize(classification:, sign:, **attributes)
       @classification = classification
       @sign = sign
-      @lexeme = lexeme.freeze
       super(type: :number, **attributes)
     end
+
+    alias lexeme raw
   end
 
   class IdentifierNameNode < Node

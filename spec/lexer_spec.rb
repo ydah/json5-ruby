@@ -38,6 +38,17 @@ RSpec.describe JSON5::Lexer do
     expect { tokens("1name") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_number") }
   end
 
+  it "validates every IdentifierName escape boundary by decoded position" do
+    expect(tokens("\\u0061").first.value.to_utf8).to eq("a")
+    expect(tokens("a\\u0030").first.value.to_utf8).to eq("a0")
+    expect(tokens("a\\u0300").first.value.to_utf8).to eq("a\u0300")
+    expect(tokens("a\\u200c").first.value.to_utf8).to eq("a\u200c")
+
+    %w[\\u0030a a\\u002Da \\x61 \\u{61} \\u061 \\u0300a \\u200ca].each do |source|
+      expect { tokens(source) }.to raise_error(JSON5::LexError), source
+    end
+  end
+
   it "locates invalid identifier characters at their source span" do
     expect { tokens("\\u0021") }.to raise_error(JSON5::LexError) { |error|
       expect(error.code).to eq("invalid_identifier_character")
@@ -90,6 +101,9 @@ RSpec.describe JSON5::Lexer do
   it "rejects malformed comments and escapes" do
     expect { tokens("/*") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("unterminated_comment") }
     expect { tokens("'\\1'") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_escape") }
+    %w['\\00' '\\01'].each do |source|
+      expect { tokens(source) }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_escape") }
+    end
   end
 
   it "counts complete comments against max_comment_bytes" do

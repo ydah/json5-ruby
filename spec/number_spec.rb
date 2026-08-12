@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "yaml"
+
 RSpec.describe "JSON5 number lexing" do
   def first_token(source)
     JSON5::Lexer.new(JSON5::Input.new(source), diagnostics: :ignore).next_token
@@ -63,6 +65,28 @@ RSpec.describe "JSON5 number lexing" do
   it "rounds hexadecimal binary64 ties to an even significand" do
     expect(JSON5.parse("0x20000000000001", number_mode: :float)).to eq(2.0**53)
     expect(JSON5.parse("0x20000000000003", number_mode: :float)).to eq((2.0**53) + 4)
+  end
+
+  it "matches fixed IEEE 754 boundary oracles" do
+    expect([Float::MANT_DIG, Float::MAX_EXP]).to eq([53, 1024])
+    fixtures = YAML.safe_load(
+      File.binread(File.expand_path("fixtures/number_float_oracles.yml", __dir__)),
+      permitted_classes: [], permitted_symbols: [], aliases: false
+    )
+    expect(fixtures.fetch("oracle")).to include("IEEE 754-2019")
+    constructors = {
+      "largest_finite" => -> { "0x" + "fffffffffffff8" + ("0" * 242) },
+      "largest_finite_plus_one" => -> { "0x" + "fffffffffffff8" + ("0" * 241) + "1" },
+      "before_overflow_midpoint" => -> { "0x" + "fffffffffffffb" + ("f" * 242) },
+      "overflow_midpoint" => -> { "0x" + "fffffffffffffc" + ("0" * 242) }
+    }
+
+    fixtures.fetch("cases").each do |fixture|
+      source = fixture["source"] || constructors.fetch(fixture.fetch("construction")).call
+      value = JSON5.parse(source, number_mode: :float, limits: JSON5::Limits.unbounded)
+      bits = [value].pack("G").unpack1("H*")
+      expect(bits).to eq(fixture.fetch("expected_bits")), fixture.fetch("id")
+    end
   end
 
   it "converts hexadecimal binary64 values without regular expressions" do

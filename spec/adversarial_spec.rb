@@ -196,6 +196,23 @@ RSpec.describe "JSON5 safety boundaries" do
     end
   end
 
+  it "freezes deeply nested values without recursive traversal" do
+    depth = 5_000
+    source = ("[" * depth) + "0" + ("]" * depth)
+    value = JSON5.parse(
+      source,
+      freeze: true,
+      diagnostics: :ignore,
+      limits: JSON5::Limits.unbounded
+    )
+
+    depth.times do
+      expect(value).to be_frozen
+      value = value.fetch(0)
+    end
+    expect(value).to eq(0)
+  end
+
   it "does not intern object keys as symbols" do
     name = "key_#{Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)}"
     value = JSON5.parse("{#{name}: 1}")

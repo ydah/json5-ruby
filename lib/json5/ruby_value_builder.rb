@@ -36,6 +36,10 @@ module JSON5
       @value_tokens[value.object_id] = token if value
     end
 
+    def retain_punctuation_tokens?
+      false
+    end
+
     def string(value)
       token = take_value_token(value)
       result = case @string_mode
@@ -45,7 +49,7 @@ module JSON5
         emit_lone_surrogate_warning(value, token) if @lone_surrogate == :replace
         value.to_utf8(lone_surrogate: @lone_surrogate)
       end
-      @freeze_values ? deep_freeze(result) : result
+      @freeze_values ? result.freeze : result
     rescue ConversionError => error
       raise contextual_error(error, token)
     end
@@ -61,7 +65,7 @@ module JSON5
       else
         number_value.to_native
       end
-      @freeze_values ? deep_freeze(result) : result
+      @freeze_values ? result.freeze : result
     rescue JSON5::Error => error
       raise contextual_error(error, token)
     end
@@ -122,7 +126,7 @@ module JSON5
         end
         result[key] = value
       end
-      @freeze_values ? deep_freeze(result) : result
+      @freeze_values ? result.freeze : result
     end
 
     def member(name, _colon, value)
@@ -142,7 +146,7 @@ module JSON5
     def array(values, *_punctuation)
       enforce_entry_limit(values.length)
       result = values
-      @freeze_values ? deep_freeze(result) : result
+      @freeze_values ? result.freeze : result
     end
 
     def element_list(element)
@@ -174,16 +178,6 @@ module JSON5
     def validate_option!(allowed, value, name)
       return if allowed.include?(value)
       raise ArgumentError, "#{name} must be one of #{allowed.inspect}"
-    end
-
-    def deep_freeze(value)
-      case value
-      when Array
-        value.each { |item| deep_freeze(item) }
-      when Hash
-        value.each { |key, item| deep_freeze(key); deep_freeze(item) }
-      end
-      value.freeze
     end
 
     def emit_lone_surrogate_warning(value, token)
