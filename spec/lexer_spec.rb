@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+RSpec.describe JSON5::Lexer do
+  def tokens(source, **options)
+    lexer = described_class.new(JSON5::Input.new(source, limits: options.fetch(:limits, JSON5::Limits.default)), **options)
+    result = []
+    loop do
+      token = lexer.next_token
+      result << token
+      break if token.kind == :EOF
+    end
+    result
+  end
+
+  it "lexes punctuation, comments, whitespace, and values" do
+    result = tokens("\uFEFF /* comment */ {a: 1, // line\n b: [true, null,],}")
+    expect(result.map(&:kind)).to eq(["{", :IDENTIFIER_NAME, ":", :NUMBER, ",", :IDENTIFIER_NAME, ":", "[", :TRUE, ",", :NULL, ",", "]", ",", "}", :EOF])
+  end
+
+  it "does not classify escaped keywords as literals" do
+    expect(tokens("tr\\u0075e").first.kind).to eq(:IDENTIFIER_NAME)
+  end
+
+  it "supports Unicode identifiers while rejecting non-identifiers" do
+    expect(tokens("π").first.kind).to eq(:IDENTIFIER_NAME)
+    expect { tokens("1name") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_number") }
+  end
+
+  it "supports JSON5 strings and line continuations" do
+    token = tokens("'a\\A\\x42\\u0043\\\n b'").first
+    expect(token.value.code_units).to eq([97, 65, 66, 67, 32, 98])
+  end
+
+  it "warns for unescaped Unicode separators in strings" do
+    diagnostics = []
+    token = tokens("\"a\u2028b\"", diagnostics: diagnostics).first
+    expect(token.value.code_units).to eq([97, 0x2028, 98])
+    expect(diagnostics.map(&:code)).to eq(["unescaped_line_separator_in_string"])
+  end
+
+  it "rejects malformed comments and escapes" do
+    expect { tokens("/*") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("unterminated_comment") }
+    expect { tokens("'\\1'") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_escape") }
+  end
+
+  it "rejects invalid UTF-8" do
+    source = "\xC3\x28".b.force_encoding(Encoding::UTF_8)
+    expect { JSON5::Input.new(source) }.to raise_error(JSON5::EncodingError)
+  end
+end

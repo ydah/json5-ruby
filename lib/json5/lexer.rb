@@ -1,0 +1,454 @@
+# frozen_string_literal: true
+
+module JSON5
+  class Lexer
+    SIMPLE_ESCAPES = {
+      0x27 => 0x27,
+      0x22 => 0x22,
+      0x5c => 0x5c,
+      0x62 => 0x08,
+      0x66 => 0x0c,
+      0x6e => 0x0a,
+      0x72 => 0x0d,
+      0x74 => 0x09,
+      0x76 => 0x0b
+    }.freeze
+    KEYWORDS = {
+      "true" => :TRUE,
+      "false" => :FALSE,
+      "null" => :NULL,
+      "Infinity" => :INFINITY,
+      "NaN" => :NAN
+    }.freeze
+    PUNCTUATORS = {
+      0x7b => "{",
+      0x7d => "}",
+      0x5b => "[",
+      0x5d => "]",
+      0x3a => ":",
+      0x2c => ","
+    }.freeze
+    HEX_DIGITS = "0123456789abcdefABCDEF".freeze
+    DECIMAL_DIGITS = "0123456789".freeze
+    EMPTY_TRIVIA = [].freeze
+
+    attr_reader :input
+
+    def initialize(input, limits: Limits.default, diagnostics: nil, filename: nil, preserve_trivia: false)
+      @input = input
+      @limits = limits
+      @diagnostics = DiagnosticSink.build(diagnostics, filename: filename)
+      @filename = filename
+      @preserve_trivia = preserve_trivia
+      @leading_trivia = []
+    end
+
+    def next_token
+      skip_trivia
+      start = input.mark
+      kind, value = scan_token
+      finish_token(kind, value, start)
+    end
+
+    private
+
+    def scan_token
+      return [:EOF, nil] if input.eof?
+      byte = input.peek_byte
+      return [PUNCTUATORS.fetch(byte), consume_punctuation] if PUNCTUATORS.key?(byte)
+      return [:STRING, scan_string] if byte == 0x22 || byte == 0x27
+      return [:NUMBER, scan_number] if number_start?(byte)
+      return scan_identifier if identifier_start_byte?(byte) || byte == 0x5c
+
+      raise_error("unexpected_character", "unexpected character", input.mark, LexError)
+    end
+
+    def finish_token(kind, value, start)
+      Token.new(
+        kind,
+        value,
+        start.byte_offset,
+        input.index,
+        start.line,
+        start.column,
+        input.byteslice(start.byte_offset),
+        (@preserve_trivia ? @leading_trivia.freeze : EMPTY_TRIVIA)
+      ).tap { @leading_trivia = [] }
+    end
+
+    def consume_punctuation
+      input.consume_byte
+      nil
+    end
+
+    def skip_trivia
+      loop do
+        start = input.mark
+        if whitespace?
+          input.consume_codepoint
+          record_trivia(:whitespace, start)
+          next
+        end
+        if input.peek_byte == 0x2f && input.peek_byte(1) == 0x2f
+          scan_line_comment(start)
+          next
+        end
+        if input.peek_byte == 0x2f && input.peek_byte(1) == 0x2a
+          scan_block_comment(start)
+          next
+        end
+        break
+      end
+    end
+
+    def whitespace?
+      codepoint, = input.peek_codepoint
+      return false unless codepoint
+      codepoint == 0x09 || codepoint == 0x0a || codepoint == 0x0b || codepoint == 0x0c ||
+        codepoint == 0x0d || codepoint == 0x20 || codepoint == 0xa0 || codepoint == 0x2028 ||
+        codepoint == 0x2029 || codepoint == 0xfeff || UnicodeTables.space_separator?(codepoint)
+    end
+
+    def scan_line_comment(start)
+      input.consume_ascii(0x2f)
+      input.consume_ascii(0x2f)
+      while !input.eof?
+        codepoint, = input.peek_codepoint
+        break if input.line_terminator?(codepoint)
+        input.consume_codepoint
+        enforce_comment_limit(start)
+      end
+      record_trivia(:line_comment, start)
+    end
+
+    def scan_block_comment(start)
+      input.consume_ascii(0x2f)
+      input.consume_ascii(0x2a)
+      until input.eof?
+        if input.peek_byte == 0x2a && input.peek_byte(1) == 0x2f
+          input.consume_byte
+          input.consume_byte
+          record_trivia(:block_comment, start)
+          return
+        end
+        input.consume_codepoint
+        enforce_comment_limit(start)
+      end
+      raise_error("unterminated_comment", "unterminated block comment", start, LexError)
+    end
+
+    def enforce_comment_limit(start)
+      return unless @limits.max_comment_bytes && input.index - start.byte_offset > @limits.max_comment_bytes
+      raise_error("maximum_comment_size_exceeded", "comment exceeds max_comment_bytes", start, LimitError)
+    end
+
+    def record_trivia(kind, start)
+      return unless @preserve_trivia
+      @leading_trivia << Trivia.new(kind, start.byte_offset, input.index, input.byteslice(start.byte_offset))
+    end
+
+    def scan_identifier
+      start = input.index
+      units = []
+      consume_identifier_character(units, first: true)
+      consume_identifier_character(units, first: false) while identifier_continuation?
+      raw = input.byteslice(start)
+      name = ECMAString.new(units)
+      if KEYWORDS.key?(raw) && raw.ascii_only?
+        kind = KEYWORDS.fetch(raw)
+        value = %i[INFINITY NAN].include?(kind) ? NumberValue.new(raw) : name
+        return [kind, value]
+      end
+      [:IDENTIFIER_NAME, name]
+    end
+
+    def consume_identifier_character(units, first:)
+      if input.peek_byte == 0x5c
+        unit = consume_identifier_escape
+        valid = first ? UnicodeTables.identifier_start?(unit) : UnicodeTables.identifier_part?(unit)
+        raise_error("invalid_identifier_character", "escaped character is not valid in IdentifierName", input.mark, LexError) unless valid
+        units << unit
+        return
+      end
+      codepoint, = input.peek_codepoint
+      valid = first ? identifier_start_codepoint?(codepoint) : identifier_part_codepoint?(codepoint)
+      raise_error("invalid_identifier_character", "character is not valid in IdentifierName", input.mark, LexError) unless valid
+      input.consume_codepoint
+      if codepoint > 0xffff
+        raise_error("invalid_identifier_character", "non-BMP identifier characters are not supported", input.mark, LexError)
+      end
+      units << codepoint
+    end
+
+    def consume_identifier_escape
+      start = input.mark
+      input.consume_ascii(0x5c)
+      unless input.peek_byte == 0x75
+        raise_error("invalid_identifier_escape", "IdentifierName escape must use \\uHHHH", start, LexError)
+      end
+      input.consume_byte
+      digits = 4.times.map do
+        byte = input.peek_byte
+        unless byte && HEX_DIGITS.include?(byte.chr)
+          raise_error("invalid_identifier_escape", "IdentifierName escape requires four hex digits", start, LexError)
+        end
+        input.consume_byte
+        byte.chr
+      end
+      digits.join.to_i(16)
+    end
+
+    def identifier_continuation?
+      return false if input.eof?
+      return true if input.peek_byte == 0x5c
+      codepoint, = input.peek_codepoint
+      identifier_part_codepoint?(codepoint)
+    end
+
+    def identifier_start_byte?(byte)
+      byte == 0x24 || byte == 0x5f || byte.between?(0x41, 0x5a) || byte.between?(0x61, 0x7a) || byte >= 0x80
+    end
+
+    def identifier_start_codepoint?(codepoint)
+      codepoint && (codepoint == 0x24 || codepoint == 0x5f || codepoint.between?(0x41, 0x5a) ||
+        codepoint.between?(0x61, 0x7a) || UnicodeTables.identifier_start?(codepoint))
+    end
+
+    def identifier_part_codepoint?(codepoint)
+      codepoint && (codepoint.between?(0x30, 0x39) || identifier_start_codepoint?(codepoint) ||
+        UnicodeTables.identifier_part?(codepoint))
+    end
+
+    def scan_string
+      quote = input.consume_byte
+      units = []
+      loop do
+        raise_error("unterminated_string", "unterminated string", input.mark, LexError) if input.eof?
+        codepoint, = input.peek_codepoint
+        if codepoint == quote
+          input.consume_byte
+          return ECMAString.new(units)
+        end
+        if codepoint == 0x5c
+          scan_escape(units)
+          next
+        end
+        if codepoint == 0x0a || codepoint == 0x0d
+          raise_error("unterminated_string", "line terminator in string", input.mark, LexError)
+        end
+        if codepoint == 0x2028 || codepoint == 0x2029
+          @diagnostics.emit(
+            code: codepoint == 0x2028 ? "unescaped_line_separator_in_string" : "unescaped_paragraph_separator_in_string",
+            message: "unescaped Unicode line separator in string",
+            byte_offset: input.index,
+            end_byte_offset: input.index + 3
+          )
+        end
+        input.consume_codepoint
+        append_codepoint(units, codepoint)
+        enforce_string_limit(units)
+      end
+    end
+
+    def scan_escape(units)
+      start = input.mark
+      input.consume_byte
+      raise_error("invalid_escape", "backslash at end of string", start, LexError) if input.eof?
+      codepoint, = input.peek_codepoint
+      if input.line_terminator?(codepoint)
+        input.consume_codepoint
+        return
+      end
+      if SIMPLE_ESCAPES.key?(codepoint)
+        input.consume_byte
+        units << SIMPLE_ESCAPES.fetch(codepoint)
+      elsif codepoint == 0x30
+        input.consume_byte
+        if decimal_digit_byte?(input.peek_byte)
+          raise_error("invalid_escape", "\\0 cannot be followed by a decimal digit", start, LexError)
+        end
+        units << 0
+      elsif codepoint.between?(0x31, 0x39)
+        raise_error("invalid_escape", "decimal and octal escapes are not allowed", start, LexError)
+      elsif codepoint == 0x78
+        units << read_hex_escape(2, start, "x")
+      elsif codepoint == 0x75
+        units << read_hex_escape(4, start, "u")
+      else
+        input.consume_codepoint
+        append_codepoint(units, codepoint)
+      end
+      enforce_string_limit(units)
+    end
+
+    def read_hex_escape(length, start, marker)
+      input.consume_byte
+      digits = length.times.map do
+        byte = input.peek_byte
+        unless byte && HEX_DIGITS.include?(byte.chr)
+          raise_error("invalid_escape", "\\#{marker} escape requires #{length} hex digits", start, LexError)
+        end
+        input.consume_byte
+        byte.chr
+      end
+      digits.join.to_i(16)
+    end
+
+    def append_codepoint(units, codepoint)
+      if codepoint <= 0xffff
+        units << codepoint
+      else
+        codepoint -= 0x10000
+        units << (0xd800 + (codepoint >> 10))
+        units << (0xdc00 + (codepoint & 0x3ff))
+      end
+    end
+
+    def enforce_string_limit(units)
+      return unless @limits.max_string_code_units && units.length > @limits.max_string_code_units
+      raise_error("maximum_string_size_exceeded", "string exceeds max_string_code_units", input.mark, LimitError)
+    end
+
+    def scan_number
+      start = input.mark
+      if [0x2b, 0x2d].include?(input.peek_byte)
+        input.consume_byte
+        raw = scan_signed_number_body(start)
+        return raw
+      end
+      if input.peek_byte == 0x2e
+        input.consume_byte
+        require_decimal_digits(start)
+        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail
+        check_number_boundary(start)
+        enforce_number_limit(start)
+        return input.byteslice(start.byte_offset)
+      end
+      scan_unsigned_number(start)
+    end
+
+    def scan_signed_number_body(start)
+      if match_ascii_word?("Infinity") || match_ascii_word?("NaN")
+        input.consume_bytes(input.peek_byte == 0x49 ? 8 : 3)
+        check_number_boundary(start)
+        enforce_number_limit(start)
+        return input.byteslice(start.byte_offset)
+      end
+      if input.peek_byte == 0x30 && [0x78, 0x58].include?(input.peek_byte(1))
+        scan_hex_body(start)
+      elsif input.peek_byte == 0x2e
+        input.consume_byte
+        require_decimal_digits(start)
+        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail
+        check_number_boundary(start)
+        enforce_number_limit(start)
+        input.byteslice(start.byte_offset)
+      elsif decimal_digit_byte?(input.peek_byte)
+        scan_decimal_body(start)
+      else
+        raise_error("invalid_number", "sign must be followed by a JSON5 number", start, LexError)
+      end
+    end
+
+    def scan_unsigned_number(start)
+      if input.peek_byte == 0x30 && [0x78, 0x58].include?(input.peek_byte(1))
+        scan_hex_body(start)
+      elsif input.peek_byte == 0x30
+        input.consume_byte
+        raise_error("leading_zero", "leading zero is not allowed", start, LexError) if decimal_digit_byte?(input.peek_byte)
+        scan_decimal_tail
+        raw = input.byteslice(start.byte_offset)
+        check_number_boundary(start)
+        enforce_number_limit(start)
+        raw
+      elsif input.peek_byte&.between?(0x31, 0x39)
+        scan_decimal_body(start)
+      else
+        raise_error("invalid_number", "invalid number", start, LexError)
+      end
+    end
+
+    def scan_decimal_body(start)
+      input.consume_byte while decimal_digit_byte?(input.peek_byte)
+      scan_decimal_tail
+      raw = input.byteslice(start.byte_offset)
+      check_number_boundary(start)
+      enforce_number_limit(start)
+      raw
+    end
+
+    def scan_decimal_tail
+      if input.peek_byte == 0x2e
+        input.consume_byte
+        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+      end
+      if [0x65, 0x45].include?(input.peek_byte)
+        input.consume_byte
+        input.consume_byte if [0x2b, 0x2d].include?(input.peek_byte)
+        require_decimal_digits(input.mark)
+        input.consume_byte while decimal_digit_byte?(input.peek_byte)
+      end
+    end
+
+    def scan_hex_body(start)
+      input.consume_byte
+      input.consume_byte
+      unless hex_digit_byte?(input.peek_byte)
+        raise_error("invalid_number", "hexadecimal number requires at least one digit", start, LexError)
+      end
+      input.consume_byte while hex_digit_byte?(input.peek_byte)
+      raw = input.byteslice(start.byte_offset)
+      check_number_boundary(start)
+      enforce_number_limit(start)
+      raw
+    end
+
+    def require_decimal_digits(start)
+      raise_error("invalid_number", "number requires a decimal digit", start, LexError) unless decimal_digit_byte?(input.peek_byte)
+    end
+
+    def check_number_boundary(start)
+      byte = input.peek_byte
+      return unless byte
+      return unless identifier_start_byte?(byte) || decimal_digit_byte?(byte) || byte == 0x5c
+      raise_error("invalid_number", "number is followed by an identifier character", start, LexError)
+    end
+
+    def enforce_number_limit(start)
+      return unless @limits.max_number_bytes && input.index - start.byte_offset > @limits.max_number_bytes
+      raise_error("maximum_number_size_exceeded", "number exceeds max_number_bytes", start, LimitError)
+    end
+
+    def match_ascii_word?(word)
+      input.source.byteslice(input.index, word.bytesize) == word
+    end
+
+    def number_start?(byte)
+      byte == 0x2b || byte == 0x2d || byte == 0x2e || decimal_digit_byte?(byte)
+    end
+
+    def decimal_digit_byte?(byte)
+      byte && byte.between?(0x30, 0x39)
+    end
+
+    def hex_digit_byte?(byte)
+      byte && ((byte.between?(0x30, 0x39)) || byte.between?(0x41, 0x46) || byte.between?(0x61, 0x66))
+    end
+
+    def raise_error(code, message, position, klass)
+      offset = position.byte_offset
+      raise klass.new(
+        message,
+        code: code,
+        filename: @filename,
+        byte_offset: offset,
+        end_byte_offset: [input.index, offset + 1].max,
+        line: position.line,
+        column: position.column,
+        excerpt: input.excerpt_at(offset)
+      )
+    end
+  end
+end

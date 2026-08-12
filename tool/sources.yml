@@ -1,0 +1,21 @@
+json5:
+  specification_version: "1.0.0"
+  specification_url: "https://spec.json5.org/"
+  source_repository: "https://github.com/json5/json5-spec"
+  source_path: "src/index.html"
+  source_blob: "36f9418ed339580e362eb370fd084a235e361b8e"
+
+ecmascript:
+  version: "5.1"
+  url: "https://262.ecma-international.org/5.1/"
+
+ibex:
+  version: "0.3.0"
+  repository: "https://github.com/ydah/ibex"
+  release: "https://github.com/ydah/ibex/releases/tag/v0.3.0"
+
+unicode:
+  identifier_profile: "ECMAScript 5.1 baseline"
+  data_version: "3.0.0"
+  source_url: null
+  sha256: null
