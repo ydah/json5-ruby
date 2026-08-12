@@ -54,7 +54,9 @@ begin
     abort "benchmark evidence must use Linux" unless result.fetch("host_os").include?("linux")
     abort "benchmark evidence must disable YJIT" unless result.fetch("yjit") == false
     abort "benchmark evidence must use the fixed Ruby environment" unless
-      result.dig("environment", "rubyopt") == "" && result.dig("environment", "malloc_conf") == ""
+      result.dig("environment", "rubyopt") == "" && result.dig("environment", "malloc_conf") == "" &&
+        result.dig("environment", "lang") == "C.UTF-8" &&
+        result.dig("environment", "lc_all") == "C.UTF-8" && result.dig("environment", "tz") == "UTC"
   end
 
   current_revision = nil

@@ -18,12 +18,16 @@ end
 abort "worker options are incomplete" unless %i[library_path fixture mode batch].all? { |name| options[name] }
 abort "worker batch must be positive" unless options.fetch(:batch).positive?
 
+protocol = $stdout.dup
+protocol.sync = true
+$stdout.reopen(File::NULL, "w")
+$stderr.reopen(File::NULL, "w")
 gc_stat = GC.method(:stat)
 marshal_dump = Marshal.method(:dump)
 memsize_of = ObjectSpace.method(:memsize_of)
 reachable_objects = ObjectSpace.method(:reachable_objects_from)
 json_generate = JSON.method(:generate)
-stdout_write = $stdout.method(:write)
+protocol_write = protocol.method(:write)
 [
   Method, Proc, Integer, Float, Array, Hash, String, Symbol, IO, BasicObject,
   Module, Class, Kernel, Enumerable, Process, GC, Marshal, ObjectSpace,
@@ -120,8 +124,7 @@ measure = lambda do
   before = gc_stat.call(:total_allocated_objects)
   options.fetch(:batch).times { value = operation.call(source) }
   allocations = gc_stat.call(:total_allocated_objects) - before
-  stdout_write.call("done\n")
-  $stdout.flush
+  protocol_write.call("done\n")
 
   seen = Set.new
   queue = [value]
@@ -143,10 +146,8 @@ measure = lambda do
   }
 end
 
-stdout_write.call(json_generate.call("status" => "ready") + "\n")
-$stdout.flush
+protocol_write.call(json_generate.call("status" => "ready") + "\n")
 while (command = $stdin.gets)
   abort "unknown worker command" unless command.chomp == "measure"
-  stdout_write.call(json_generate.call(measure.call) + "\n")
-  $stdout.flush
+  protocol_write.call(json_generate.call(measure.call) + "\n")
 end

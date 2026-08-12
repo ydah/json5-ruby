@@ -69,7 +69,7 @@ run_command = lambda do |command, label|
 end
 
 begin
-  GitTreeVerifier.verify!(root)
+  GitTreeVerifier.verify!(root, reject_extra_files: true)
   sha_pattern = /\A[0-9a-f]{40}\z/
   %i[base_revision candidate_revision].each do |name|
     raise GateError, "#{name} must be a full Git SHA" unless options.fetch(name).match?(sha_pattern)
@@ -88,9 +88,27 @@ begin
   manifest = YAML.safe_load(manifest_source, permitted_classes: [], permitted_symbols: [], aliases: false)
   raise GateError, "unsupported benchmark fixture manifest" unless manifest.fetch("fixture_version") == 1
 
+  fixture_digests = {}
+  verify_inputs = lambda do
+    GitTreeVerifier.verify!(root, revision: evidence.fetch("harness_revision"), reject_extra_files: true)
+    %i[base candidate].each do |name|
+      GitTreeVerifier.verify!(
+        options.fetch(name), revision: options.fetch(:"#{name}_revision"), reject_extra_files: true
+      )
+    end
+    raise GateError, "benchmark fixture manifest changed during measurement" unless
+      Digest::SHA256.file(options.fetch(:manifest)).hexdigest == evidence.fetch("fixture_manifest_sha256")
+    fixture_digests.each do |path, digest|
+      raise GateError, "benchmark fixture changed during measurement: #{File.basename(path)}" unless
+        File.file?(path) && Digest::SHA256.file(path).hexdigest == digest
+    end
+  end
+
   runner = File.join(root, "benchmark/run.rb")
   comparator = File.join(root, "benchmark/compare.rb")
   measure = lambda do |checkout, revision, fixture, mode, iterations, warmup, batch, output_name|
+    fixture_digests[fixture] ||= Digest::SHA256.file(fixture).hexdigest
+    verify_inputs.call
     output_path = File.join(output_root, output_name)
     command = [
       RbConfig.ruby, runner,
@@ -104,6 +122,7 @@ begin
       "--output=#{output_path}"
     ]
     run_command.call(command, "benchmark #{output_name}")
+    verify_inputs.call
     JSON.parse(File.read(output_path))
   end
   combine_results = lambda do |results|
@@ -267,8 +286,9 @@ begin
     evidence["violations"] << "linearity-#{id}: growth #{growth} exceeds #{maximum_growth}" unless passed
   end
 
+  verify_inputs.call
   evidence["status"] = "pass" if evidence.fetch("violations").empty?
-rescue GateError, GitTreeVerifier::VerificationError, KeyError, TypeError, ArgumentError,
+rescue GateError, GitTreeVerifier::VerificationError, KeyError, TypeError, ArgumentError, SystemCallError,
        JSON::ParserError, Psych::Exception => error
   evidence["violations"] << error.message
 ensure

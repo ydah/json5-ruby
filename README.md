@@ -120,7 +120,11 @@ trusted harness, comparator, manifest, and fixtures on a one-job `ephemeral` +
 paths, enforces both 5% thresholds, and checks 1x/2x/4x linearity. Never attach
 the label to a persistent runner: candidate parser code is executed, so the
 runner must be isolated, one-time, and kept on a stable power/performance
-profile.
+profile. The runner must be Linux, provide Bubblewrap at `/usr/bin/bwrap`, and
+provide Ruby from `/opt/hostedtoolcache`. Candidate code runs without network or
+inherited credentials in isolated user, mount, PID, IPC, UTS, cgroup, and
+network namespaces; its host inputs are read-only and only an ephemeral `/tmp`
+is writable.
 
 The workflow artifact is a tar archive containing aggregate `evidence.json`, a
 SHA-256 file manifest, and all raw measurements. A separate GitHub-hosted job

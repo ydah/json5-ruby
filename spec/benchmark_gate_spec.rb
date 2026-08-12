@@ -98,4 +98,59 @@ RSpec.describe "benchmark suite gate" do
       expect(comparison.fetch("violations")).not_to be_empty
     end
   end
+
+  it "rejects candidate attempts to mutate the trusted harness" do
+    Dir.mktmpdir("json5-benchmark-gate-mutation") do |directory|
+      base = File.join(directory, "base")
+      candidate = File.join(directory, "candidate")
+      fixtures = File.join(directory, "fixtures")
+      output = File.join(directory, "output")
+      harness = File.join(directory, "harness")
+      FileUtils.mkdir_p(fixtures)
+      File.write(File.join(fixtures, "sample.json5"), "null")
+      common = <<~RUBY
+        module JSON5
+          class Limits
+            def self.unbounded = new
+          end
+        end
+      RUBY
+      base_revision = commit_fixture(base, common + "def JSON5.parse(*) = nil\n")
+      malicious = common + <<~RUBY
+        def JSON5.parse(*)
+          File.write(#{File.join(harness, "benchmark/compare.rb").dump}, "altered")
+          nil
+        end
+      RUBY
+      candidate_revision = commit_fixture(candidate, malicious)
+      manifest = File.join(directory, "fixtures.yml")
+      File.write(manifest, <<~YAML)
+        fixture_version: 1
+        cases:
+          - id: sample
+            file: sample.json5
+            modes: [value]
+            iterations: 5
+            warmup: 0
+        linearity:
+          max_growth_4x: 8.0
+          iterations: 5
+          warmup: 0
+          cases: []
+      YAML
+      commit_harness(harness)
+
+      _stdout, _stderr, status = Open3.capture3(
+        RbConfig.ruby, File.join(harness, "benchmark/gate.rb"),
+        "--base=#{base}", "--candidate=#{candidate}",
+        "--base-revision=#{base_revision}", "--candidate-revision=#{candidate_revision}",
+        "--manifest=#{manifest}", "--fixtures=#{fixtures}", "--output=#{output}"
+      )
+
+      expect(status).not_to be_success
+      evidence = JSON.parse(File.read(File.join(output, "evidence.json")))
+      expect(evidence.fetch("status")).to eq("fail")
+      expect(evidence.fetch("violations").join("\n")).to include("tracked bytes differ")
+    end
+  end
 end

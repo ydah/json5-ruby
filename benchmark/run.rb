@@ -9,6 +9,11 @@ require "optparse"
 require "rbconfig"
 require_relative "../script/git_tree_verifier"
 
+STABLE_PROFILE = "stable-ephemeral-self-hosted"
+STABLE_SANDBOX = "/usr/bin/bwrap"
+WORKER_START_TIMEOUT_SECONDS = 10
+MEASUREMENT_TIMEOUT_SECONDS = 120
+
 options = {
   iterations: 5,
   warmup: 1,
@@ -39,7 +44,8 @@ if options[:source_revision]
   abort "source revision must be a full Git SHA" unless options.fetch(:source_revision).match?(/\A[0-9a-f]{40}\z/)
 end
 begin
-source_root = File.expand_path("..", options.fetch(:library_path))
+harness_root = File.expand_path("..", __dir__)
+source_root = File.realpath(File.expand_path("..", options.fetch(:library_path)))
 expected_library_path = File.join(source_root, "lib")
 abort "library path must be the checkout lib directory" unless
   File.realpath(options.fetch(:library_path)) == File.realpath(expected_library_path)
@@ -62,6 +68,7 @@ cpu_model = RbConfig::CONFIG.fetch("host_cpu") if cpu_model.nil? || cpu_model.em
 
 source = File.binread(options[:fixture]).force_encoding(Encoding::UTF_8)
 abort "benchmark fixture must not be empty" if source.empty?
+fixture_path = File.realpath(options.fetch(:fixture))
 samples = []
 allocations = []
 checksums = []
@@ -74,7 +81,60 @@ worker_command = [
   "--mode=#{options.fetch(:mode)}",
   "--batch=#{options.fetch(:batch)}"
 ]
-Open3.popen3(*worker_command) do |stdin, stdout, stderr, wait_thread|
+worker_environment = {
+  "LANG" => "C.UTF-8",
+  "LC_ALL" => "C.UTF-8",
+  "TZ" => "UTC",
+  "RUBYOPT" => "",
+  "MALLOC_CONF" => "",
+  "JSON5_BENCHMARK_PROFILE" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default")
+}
+if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
+  abort "stable benchmark sandbox requires Linux" unless RbConfig::CONFIG.fetch("host_os").include?("linux")
+  abort "stable benchmark sandbox requires #{STABLE_SANDBOX}" unless File.executable?(STABLE_SANDBOX)
+  ruby = File.realpath(RbConfig.ruby)
+  hosted_ruby_root = "/opt/hostedtoolcache"
+  abort "stable benchmark sandbox requires the pinned hosted Ruby toolcache" unless
+    ruby.start_with?("#{hosted_ruby_root}/") && File.directory?(hosted_ruby_root)
+
+  sandbox_worker = "/sandbox/harness/benchmark/worker.rb"
+  worker_command = [
+    STABLE_SANDBOX,
+    "--die-with-parent", "--new-session", "--unshare-all", "--cap-drop", "ALL",
+    "--clearenv",
+    "--setenv", "LANG", worker_environment.fetch("LANG"),
+    "--setenv", "LC_ALL", worker_environment.fetch("LC_ALL"),
+    "--setenv", "TZ", worker_environment.fetch("TZ"),
+    "--setenv", "RUBYOPT", worker_environment.fetch("RUBYOPT"),
+    "--setenv", "MALLOC_CONF", worker_environment.fetch("MALLOC_CONF"),
+    "--setenv", "JSON5_BENCHMARK_PROFILE", STABLE_PROFILE,
+    "--ro-bind", "/usr", "/usr",
+    "--symlink", "usr/bin", "/bin",
+    "--symlink", "usr/sbin", "/sbin",
+    "--symlink", "usr/lib", "/lib",
+    "--symlink", "usr/lib64", "/lib64",
+    "--dir", "/etc",
+    "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
+    "--ro-bind", "/etc/localtime", "/etc/localtime",
+    "--dir", "/opt",
+    "--ro-bind", hosted_ruby_root, hosted_ruby_root,
+    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+    "--dir", "/sandbox",
+    "--ro-bind", harness_root, "/sandbox/harness",
+    "--ro-bind", source_root, "/sandbox/source",
+    "--ro-bind", fixture_path, "/sandbox/fixture.json5",
+    "--chdir", "/sandbox/source",
+    "--",
+    ruby, sandbox_worker,
+    "--library-path=/sandbox/source/lib",
+    "--fixture=/sandbox/fixture.json5",
+    "--mode=#{options.fetch(:mode)}",
+    "--batch=#{options.fetch(:batch)}"
+  ]
+end
+Open3.popen3(worker_environment, *worker_command, unsetenv_others: true) do |stdin, stdout, stderr, wait_thread|
+  abort "benchmark worker startup timed out" unless
+    IO.select([stdout], nil, nil, WORKER_START_TIMEOUT_SECONDS)
   ready_line = stdout.gets
   abort "benchmark worker did not start: #{stderr.read}" unless ready_line
   ready = JSON.parse(ready_line)
@@ -84,9 +144,13 @@ Open3.popen3(*worker_command) do |stdin, stdout, stderr, wait_thread|
     started = clock_gettime.call(monotonic_clock)
     stdin.puts("measure")
     stdin.flush
+    abort "benchmark worker measurement timed out" unless
+      IO.select([stdout], nil, nil, MEASUREMENT_TIMEOUT_SECONDS)
     completion_line = stdout.gets
     elapsed = clock_gettime.call(monotonic_clock) - started
     abort "benchmark worker protocol mismatch" unless completion_line == "done\n"
+    abort "benchmark worker result timed out" unless
+      IO.select([stdout], nil, nil, MEASUREMENT_TIMEOUT_SECONDS)
     response_line = stdout.gets
     abort "benchmark worker stopped early: #{stderr.read}" unless response_line
     response = JSON.parse(response_line)
@@ -129,7 +193,10 @@ result = {
   end.sort.to_h { |name| [name.downcase, ENV.fetch(name)] }.merge(
     "rubyopt" => ENV.fetch("RUBYOPT", ""),
     "malloc_conf" => ENV.fetch("MALLOC_CONF", ""),
-    "json5_benchmark_profile" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default")
+    "json5_benchmark_profile" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default"),
+    "lang" => ENV.fetch("LANG", ""),
+    "lc_all" => ENV.fetch("LC_ALL", ""),
+    "tz" => ENV.fetch("TZ", "")
   ).sort.to_h,
   fixture: File.basename(options[:fixture]),
   mode: options.fetch(:mode),
