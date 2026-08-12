@@ -1,6 +1,29 @@
 # frozen_string_literal: true
 
 RSpec.describe "JSON5 safety boundaries" do
+  it "checks every configured limit below, at, above, and without its boundary" do
+    cases = {
+      max_input_bytes: ["null", 4, JSON5::LimitError],
+      max_depth: ["[[0]]", 2, JSON5::DepthError],
+      max_string_code_units: ["'abc'", 3, JSON5::LimitError],
+      max_number_bytes: ["123", 3, JSON5::LimitError],
+      max_comment_bytes: ["/**/0", 4, JSON5::LimitError],
+      max_container_entries: ["[0,1]", 2, JSON5::LimitError]
+    }
+
+    cases.each do |name, (source, boundary, error_class)|
+      below = JSON5::Limits.new(**{ name => boundary - 1 })
+      at = JSON5::Limits.new(**{ name => boundary })
+      above = JSON5::Limits.new(**{ name => boundary + 1 })
+      unlimited = JSON5::Limits.new(**{ name => nil })
+
+      expect { JSON5.parse(source, limits: below) }.to raise_error(error_class), "#{name} below boundary"
+      expect { JSON5.parse(source, limits: at) }.not_to raise_error, "#{name} at boundary"
+      expect { JSON5.parse(source, limits: above) }.not_to raise_error, "#{name} above boundary"
+      expect { JSON5.parse(source, limits: unlimited) }.not_to raise_error, "#{name} unlimited"
+    end
+  end
+
   it "enforces depth, token, and container limits" do
     expect { JSON5.parse("[[0]]", limits: JSON5::Limits.new(max_depth: 1)) }.to raise_error(JSON5::DepthError)
     expect { JSON5.parse("'abc'", limits: JSON5::Limits.new(max_string_code_units: 2)) }.to raise_error(JSON5::LimitError)
@@ -91,6 +114,27 @@ RSpec.describe "JSON5 safety boundaries" do
         raised
       end
       expect(error.end_byte_offset).to be <= source.bytesize
+    end
+  end
+
+  it "rejects malformed UTF-8 at every sequence boundary" do
+    malformed = [
+      "\x80",
+      "\xc0\x80",
+      "\xe0\x80\x80",
+      "\xed\xa0\x80",
+      "\xf0\x80\x80\x80",
+      "\xf4\x90\x80\x80",
+      "\xc2",
+      "\xe2\x82",
+      "\xf0\x9f\x98",
+      "\xc2A",
+      "\xe2(\xa1",
+      "\xf0(\x8c\xbc"
+    ].map { |bytes| bytes.b.force_encoding(Encoding::UTF_8) }
+
+    malformed.each do |source|
+      expect { JSON5.parse(source) }.to raise_error(JSON5::EncodingError), source.bytes.inspect
     end
   end
 

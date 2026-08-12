@@ -42,6 +42,12 @@ RSpec.describe JSON5::Lexer do
   it "supports JSON5 strings and line continuations" do
     token = tokens("'a\\A\\x42\\u0043\\\n b'").first
     expect(token.value.code_units).to eq([97, 65, 66, 67, 32, 98])
+
+    expect(tokens(%q{'\\/\\z'}).first.value.to_utf8).to eq("/z")
+    ["\n", "\r", "\r\n", "\u2028", "\u2029"].each do |terminator|
+      source = "'a\\#{terminator}b'"
+      expect(tokens(source).first.value.to_utf8).to eq("ab"), terminator.dump
+    end
   end
 
   it "warns for unescaped Unicode separators in strings" do
@@ -49,6 +55,11 @@ RSpec.describe JSON5::Lexer do
     token = tokens("\"a\u2028b\"", diagnostics: diagnostics).first
     expect(token.value.code_units).to eq([97, 0x2028, 98])
     expect(diagnostics.map(&:code)).to eq(["unescaped_line_separator_in_string"])
+
+    escaped_diagnostics = []
+    expect(tokens(%q{"a\u2028b\u2029c"}, diagnostics: escaped_diagnostics).first.value.to_utf8)
+      .to eq("a\u2028b\u2029c")
+    expect(escaped_diagnostics).to be_empty
   end
 
   it "rejects malformed comments and escapes" do
