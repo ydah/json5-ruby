@@ -1,3 +1,4 @@
 self-hosted-runner:
   labels:
+    - ephemeral
     - json5-benchmark

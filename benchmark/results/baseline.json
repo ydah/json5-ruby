@@ -1,6 +1,7 @@
 {
   "ruby": "ruby 4.0.0 (2025-12-25 revision 553f1675f3) +PRISM [arm64-darwin24]",
   "engine": "4.0.0",
+  "source_revision": "3291ff4bcf270d26d2328a3783412c14814388bc",
   "platform": "arm64-darwin24",
   "host_os": "darwin24",
   "host_cpu": "arm64",
@@ -9,9 +10,9 @@
   "compiler": "Apple clang version 17.0.0 (clang-1700.4.4.1)",
   "yjit": false,
   "environment": {
-    "rubyopt": "",
+    "json5_benchmark_profile": "default",
     "malloc_conf": "",
-    "benchmark_profile": "default"
+    "rubyopt": ""
   },
   "fixture": "sample.json5",
   "fixture_sha256": "ce9d2da657189c56a1eb01ab4c921bf95b21c30a60df73aa4f6c635c8d279281",

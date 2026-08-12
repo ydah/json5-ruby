@@ -102,11 +102,13 @@ regression percentages. The comparison requires identical fixture/result
 checksums, Ruby/OS/CPU/compiler/host metadata, warmup and iteration settings,
 YJIT state, and relevant environment knobs; incompatible or invalid results are
 rejected. GitHub-hosted CI uploads a report-only artifact because those runners
-do not provide a stable performance environment. A same-repository PR can also
-use the opt-in `json5-benchmark` self-hosted runner gate by setting the repository
-variable `BENCHMARK_RUNNER_ENABLED=true`; it measures the base and candidate on
-that same runner and enforces both 5% thresholds. Runner operators remain
-responsible for a stable power/performance profile.
+do not provide a stable performance environment. Maintainers can manually run
+the default-branch `Benchmark Gate` workflow with reviewed base/candidate SHAs.
+It uses the base revision's trusted harness and comparator on a one-job
+`ephemeral` + `json5-benchmark` self-hosted runner, and enforces both 5%
+thresholds. Never attach the label to a persistent runner: candidate parser code
+is executed, so the runner must be isolated, one-time, and kept on a stable
+power/performance profile.
 
 `release:check` also refuses uncommitted or untracked files, so commit intended
 generated evidence before running the final release gate.

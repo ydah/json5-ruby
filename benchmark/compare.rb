@@ -30,12 +30,15 @@ def load_result(path, label)
   result = JSON.parse(File.read(path))
   raise ComparisonError, "#{label} result must be a JSON object" unless result.is_a?(Hash)
 
-  %w[ruby engine platform host_os host_cpu cpu_model hostname compiler fixture fixture_sha256].each do |field|
+  %w[ruby engine source_revision platform host_os host_cpu cpu_model hostname compiler fixture fixture_sha256].each do |field|
     value = result[field]
     raise ComparisonError, "#{label}.#{field} must be a non-empty string" unless value.is_a?(String) && !value.empty?
   end
   unless result.fetch("fixture_sha256").match?(/\A[0-9a-f]{64}\z/)
     raise ComparisonError, "#{label}.fixture_sha256 must be a lowercase SHA-256 digest"
+  end
+  unless result.fetch("source_revision").match?(/\A[0-9a-f]{40}\z/)
+    raise ComparisonError, "#{label}.source_revision must be a full Git SHA"
   end
   unless result["bytes"].is_a?(Integer) && result.fetch("bytes").positive?
     raise ComparisonError, "#{label}.bytes must be a positive integer"
@@ -50,10 +53,10 @@ def load_result(path, label)
     raise ComparisonError, "#{label}.yjit must be true or false"
   end
   environment = result["environment"]
-  unless environment.is_a?(Hash) && environment.keys.sort == %w[benchmark_profile malloc_conf rubyopt]
-    raise ComparisonError, "#{label}.environment has missing or unknown fields"
-  end
-  unless environment.values.all? { |value| value.is_a?(String) }
+  required_environment = %w[json5_benchmark_profile malloc_conf rubyopt]
+  unless environment.is_a?(Hash) && (required_environment - environment.keys).empty? &&
+      environment.keys.all? { |name| name.match?(/\A[a-z0-9_]+\z/) } &&
+      environment.values.all? { |value| value.is_a?(String) }
     raise ComparisonError, "#{label}.environment values must be strings"
   end
   unless result["checksum"].is_a?(String) && result.fetch("checksum").match?(/\A[0-9a-f]{64}\z/)
@@ -185,6 +188,10 @@ begin
            end
   report = {
     "status" => status,
+    "source_revisions" => {
+      "before" => before.fetch("source_revision"),
+      "after" => after.fetch("source_revision")
+    },
     "metadata" => COMPARABLE_METADATA.to_h { |field| [field, before.fetch(field)] },
     "thresholds_percent" => {
       "runtime" => max_regression,

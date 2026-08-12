@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "bundler/gem_tasks"
+require "open3"
 require "rspec/core/rake_task"
 
 RSpec::Core::RakeTask.new(:spec)
@@ -61,12 +62,16 @@ end
 namespace :release do
   desc "Require every release input to be committed"
   task :clean do
-    status = IO.popen(%w[git status --porcelain=v1 --untracked-files=all], &:read)
-    abort "release worktree is not clean:\n#{status}" unless status.empty?
+    stdout, stderr, status = Open3.capture3("git", "status", "--porcelain=v1", "--untracked-files=all")
+    abort "cannot inspect release worktree:\n#{stderr}" unless status.success?
+    abort "release worktree is not clean:\n#{stdout}" unless stdout.empty?
   end
 
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
   task check: %w[release:clean generated conformance fuzz security package]
 end
+
+release_prerequisites = Rake::Task[:release].prerequisites
+release_prerequisites.unshift("release:check") unless release_prerequisites.include?("release:check")
 
 task default: :spec

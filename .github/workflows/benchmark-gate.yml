@@ -1,0 +1,71 @@
+name: Benchmark Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Full trusted base commit SHA
+        required: true
+        type: string
+      candidate_sha:
+        description: Full reviewed candidate commit SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-gate
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: [self-hosted, ephemeral, json5-benchmark]
+    timeout-minutes: 20
+    env:
+      JSON5_BENCHMARK_PROFILE: stable-ephemeral-self-hosted
+    steps:
+      - name: Check out trusted base
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.base_sha }}
+          path: base
+          persist-credentials: false
+      - name: Check out reviewed candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1
+        with:
+          ruby-version: '4.0'
+      - name: Measure base with trusted harness
+        run: >-
+          ruby base/benchmark/run.rb
+          --library-path=base/lib
+          --fixture=base/benchmark/fixtures/sample.json5
+          --source-revision=${{ inputs.base_sha }}
+          --iterations=25 --warmup=5
+          --output=${{ runner.temp }}/benchmark-before.json
+      - name: Measure candidate with trusted harness
+        run: >-
+          ruby base/benchmark/run.rb
+          --library-path=candidate/lib
+          --fixture=base/benchmark/fixtures/sample.json5
+          --source-revision=${{ inputs.candidate_sha }}
+          --iterations=25 --warmup=5
+          --output=${{ runner.temp }}/benchmark-after.json
+      - name: Enforce thresholds with trusted comparator
+        run: >-
+          ruby base/benchmark/compare.rb
+          --max-regression=5
+          --max-allocation-regression=5
+          ${{ runner.temp }}/benchmark-before.json
+          ${{ runner.temp }}/benchmark-after.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: benchmark-regression-results
+          path: ${{ runner.temp }}/benchmark-*.json
+          if-no-files-found: error

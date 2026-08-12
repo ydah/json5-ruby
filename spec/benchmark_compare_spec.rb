@@ -6,10 +6,12 @@ require "rbconfig"
 require "tmpdir"
 
 RSpec.describe "benchmark result comparison" do
-  def result(seconds: 1.0, allocations: 100, hostname: "runner-1", checksum: "a" * 64)
+  def result(seconds: 1.0, allocations: 100, hostname: "runner-1", checksum: "a" * 64,
+             source_revision: "1" * 40, environment: nil)
     {
       "ruby" => RUBY_DESCRIPTION,
       "engine" => RbConfig::CONFIG.fetch("ruby_version"),
+      "source_revision" => source_revision,
       "platform" => RUBY_PLATFORM,
       "host_os" => RbConfig::CONFIG.fetch("host_os"),
       "host_cpu" => RbConfig::CONFIG.fetch("host_cpu"),
@@ -17,7 +19,11 @@ RSpec.describe "benchmark result comparison" do
       "hostname" => hostname,
       "compiler" => "test compiler",
       "yjit" => false,
-      "environment" => { "rubyopt" => "", "malloc_conf" => "", "benchmark_profile" => "test" },
+      "environment" => environment || {
+        "rubyopt" => "",
+        "malloc_conf" => "",
+        "json5_benchmark_profile" => "test"
+      },
       "fixture" => "sample.json5",
       "fixture_sha256" => "b" * 64,
       "bytes" => 72,
@@ -52,7 +58,7 @@ RSpec.describe "benchmark result comparison" do
   it "accepts runtime and allocation values exactly at their thresholds" do
     report, stderr, status = compare(
       result,
-      result(seconds: 1.05, allocations: 105),
+      result(seconds: 1.05, allocations: 105, source_revision: "2" * 40),
       "--max-regression=5",
       "--max-allocation-regression=5"
     )
@@ -72,11 +78,15 @@ RSpec.describe "benchmark result comparison" do
   it "rejects different environments and semantic checksums" do
     environment_report, _stderr, environment_status = compare(result, result(hostname: "runner-2"))
     checksum_report, _stderr, checksum_status = compare(result, result(checksum: "c" * 64))
+    gc_environment = result.fetch("environment").merge("ruby_gc_heap_growth_factor" => "1.1")
+    gc_report, _stderr, gc_status = compare(result, result(environment: gc_environment))
 
     expect(environment_status.exitstatus).to eq(2)
     expect(environment_report.fetch("status")).to eq("invalid")
     expect(checksum_status.exitstatus).to eq(2)
     expect(checksum_report.fetch("status")).to eq("invalid")
+    expect(gc_status.exitstatus).to eq(2)
+    expect(gc_report.fetch("status")).to eq("invalid")
   end
 
   it "rejects zero, non-finite, and internally inconsistent metrics" do
@@ -88,5 +98,13 @@ RSpec.describe "benchmark result comparison" do
     expect(zero_report.fetch("status")).to eq("invalid")
     expect(inconsistent_status.exitstatus).to eq(2)
     expect(inconsistent_report.fetch("status")).to eq("invalid")
+  end
+
+
+  it "keeps committed baseline provenance synchronized" do
+    baseline = JSON.parse(File.read(File.expand_path("../benchmark/results/baseline.json", __dir__)))
+    revision = File.read(File.expand_path("../benchmark/baseline.commit", __dir__)).strip
+
+    expect(baseline.fetch("source_revision")).to eq(revision)
   end
 end
