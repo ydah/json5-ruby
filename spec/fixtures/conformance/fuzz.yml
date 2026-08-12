@@ -1,0 +1,30 @@
+fuzz_version: 1
+seeds:
+  - 12648430
+  - 1592594996
+  - 3735928559
+iterations_per_seed: 80
+max_depth: 4
+max_width: 4
+feature_weights:
+  "null": 1
+  boolean: 2
+  string: 5
+  number: 6
+  array: 3
+  object: 3
+feature_rates:
+  unicode_identifier: 0.35
+  escape: 0.65
+  comment: 0.45
+  trailing_comma: 0.50
+invalid_mutations:
+  - delimiter_removal
+  - colon_removal
+  - double_comma
+  - malformed_escape
+  - malformed_exponent
+  - leading_zero
+  - comment_inside_number
+  - keyword_suffix
+  - invalid_utf8

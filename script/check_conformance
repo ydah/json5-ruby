@@ -10,8 +10,22 @@ matrix_path = File.join(root, "docs/conformance-matrix.md")
 sources_path = File.join(root, "tool/sources.yml")
 unicode_path = File.join(root, "tool/unicode/UnicodeData-3.0.0.txt")
 report_script = File.join(root, "script/update_conformance_report")
+fixture_root = File.join(root, "spec/fixtures/conformance")
+manifest_path = File.join(fixture_root, "cases.yml")
+fuzz_path = File.join(fixture_root, "fuzz.yml")
 
-rows = File.readlines(matrix_path).filter_map do |line|
+safe_yaml = lambda do |path|
+  YAML.safe_load(
+    File.read(path),
+    permitted_classes: [],
+    permitted_symbols: [],
+    aliases: false,
+    filename: path
+  )
+end
+
+matrix = File.read(matrix_path)
+rows = matrix.lines.filter_map do |line|
   next unless line.start_with?("|") && !line.start_with?("|---")
   fields = line.split("|").map(&:strip)
   next if fields[1] == "ID"
@@ -27,7 +41,96 @@ rows.each do |fields|
   abort "conformance row #{identifier} is not covered" unless status == "covered"
 end
 
-sources = YAML.safe_load_file(sources_path)
+manifest = safe_yaml.call(manifest_path)
+abort "unsupported conformance fixture version" unless manifest.fetch("fixture_version") == 1
+fixtures = manifest.fetch("cases")
+abort "conformance fixture manifest is empty" unless fixtures.is_a?(Array) && !fixtures.empty?
+
+id_pattern = /\A[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\z/
+allowed_assertions = %w[equal infinity nan negative_zero string_codepoints_sequence].freeze
+allowed_error_classes = %w[encoding lex parse].freeze
+required_provenance = %w[standard version section url basis].freeze
+referenced_sources = []
+ids = fixtures.map do |fixture|
+  abort "fixture entry must be a mapping" unless fixture.is_a?(Hash)
+  id = fixture.fetch("id")
+  abort "invalid conformance fixture ID #{id.inspect}" unless id.is_a?(String) && id.match?(id_pattern)
+  abort "fixture #{id} has no description" unless fixture["description"].is_a?(String) && !fixture["description"].empty?
+
+  kind = fixture.fetch("kind")
+  abort "fixture #{id} has invalid kind #{kind.inspect}" unless %w[positive negative].include?(kind)
+  relative_path = fixture.fetch("source_file")
+  source_path = File.expand_path(relative_path, fixture_root)
+  prefix = "#{fixture_root}#{File::SEPARATOR}"
+  abort "fixture #{id} escapes the fixture root" unless source_path.start_with?(prefix)
+  abort "fixture #{id} source filename must begin with its ID" unless File.basename(source_path).start_with?("#{id}-")
+  abort "fixture #{id} source is missing" unless File.file?(source_path)
+  referenced_sources << source_path
+
+  provenance = fixture.fetch("provenance")
+  required_provenance.each do |field|
+    value = provenance[field]
+    abort "fixture #{id} provenance #{field} is missing" unless value.is_a?(String) && !value.empty?
+  end
+  abort "fixture #{id} provenance URL must use HTTPS" unless provenance.fetch("url").start_with?("https://")
+
+  if kind == "positive"
+    assertion = fixture.fetch("expectation")
+    assertion_type = assertion.fetch("type")
+    abort "fixture #{id} has unsafe assertion type #{assertion_type.inspect}" unless allowed_assertions.include?(assertion_type)
+    abort "fixture #{id} equal assertion has no value" if assertion_type == "equal" && !assertion.key?("value")
+    abort "fixture #{id} infinity sign must be -1 or 1" if assertion_type == "infinity" && ![-1, 1].include?(assertion["sign"])
+
+    diagnostics = fixture.fetch("diagnostics", [])
+    abort "fixture #{id} diagnostics must be an array" unless diagnostics.is_a?(Array)
+    diagnostics.each do |diagnostic|
+      abort "fixture #{id} diagnostic code is missing" unless diagnostic["code"].is_a?(String) && !diagnostic["code"].empty?
+      %w[byte_offset end_byte_offset].each do |field|
+        abort "fixture #{id} diagnostic #{field} is invalid" unless diagnostic[field].is_a?(Integer) && diagnostic[field] >= 0
+      end
+    end
+  else
+    error = fixture.fetch("error")
+    abort "fixture #{id} has unsafe error class" unless allowed_error_classes.include?(error["class"])
+    abort "fixture #{id} error code is missing" unless error["code"].is_a?(String) && error["code"].match?(/\A[a-z][a-z0-9_]*\z/)
+  end
+  abort "fixture #{id} is not referenced by the conformance matrix" unless matrix.include?("`#{id}`")
+
+  id
+end
+duplicates = ids.tally.select { |_id, count| count > 1 }.keys
+abort "duplicate conformance fixture IDs: #{duplicates.join(", ")}" unless duplicates.empty?
+fixture_sources = Dir.glob(File.join(fixture_root, "**/*.json5")).sort
+unlisted_sources = fixture_sources - referenced_sources.sort
+abort "conformance sources missing manifest entries: #{unlisted_sources.join(", ")}" unless unlisted_sources.empty?
+
+fuzz = safe_yaml.call(fuzz_path)
+abort "unsupported fuzz configuration version" unless fuzz.fetch("fuzz_version") == 1
+seeds = fuzz.fetch("seeds")
+abort "fuzz seeds must be unique non-negative integers" unless
+  seeds.is_a?(Array) && !seeds.empty? && seeds.uniq == seeds && seeds.all? { |seed| seed.is_a?(Integer) && seed >= 0 }
+%w[iterations_per_seed max_depth max_width].each do |field|
+  value = fuzz.fetch(field)
+  minimum = field == "iterations_per_seed" ? 1 : 0
+  abort "fuzz #{field} is invalid" unless value.is_a?(Integer) && value >= minimum
+end
+required_weights = %w[null boolean string number array object].sort
+weights = fuzz.fetch("feature_weights")
+abort "fuzz feature weights are incomplete" unless weights.keys.sort == required_weights
+abort "fuzz feature weights must be positive integers" unless weights.values.all? { |weight| weight.is_a?(Integer) && weight.positive? }
+required_rates = %w[unicode_identifier escape comment trailing_comma].sort
+rates = fuzz.fetch("feature_rates")
+abort "fuzz feature rates are incomplete" unless rates.keys.sort == required_rates
+abort "fuzz feature rates must be between zero and one" unless rates.values.all? { |rate| rate.is_a?(Numeric) && rate.between?(0, 1) }
+required_mutations = %w[
+  delimiter_removal colon_removal double_comma malformed_escape malformed_exponent
+  leading_zero comment_inside_number keyword_suffix invalid_utf8
+]
+mutations = fuzz.fetch("invalid_mutations")
+abort "invalid mutator coverage is incomplete" unless mutations == required_mutations
+abort "invalid mutation IDs must be unique" unless mutations.uniq == mutations
+
+sources = safe_yaml.call(sources_path)
 %w[json5 ecmascript ibex unicode].each do |name|
   section = sources.fetch(name)
   abort "source provenance #{name} is incomplete" if section.values.any?(&:nil?)

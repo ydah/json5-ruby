@@ -6,13 +6,16 @@ Generated from `docs/conformance-matrix.md`.
 - ECMAScript lexical baseline: 5.1 / Unicode 3.0.0
 - Ibex: 0.3.0, embedded Pure Ruby parser
 - Supported Ruby CI matrix: 3.2, 3.3, 3.4, 4.0
-- Matrix rows: 27
-- Covered: 27
+- Matrix rows: 29
+- Covered: 29
 - Planned: 0
 - Blocked: 0
 - Generated automaton conflicts: 0
 - Strict Automaton IR verification: valid
-- Deterministic fuzz seed: 12648430
+- Specification-derived fixtures: 29 (19 positive, 10 negative, 2 diagnostic-bearing)
+- Deterministic fuzz seeds: 12648430, 1592594996, 3735928559
+- Deterministic fuzz iterations: 80 per seed (240 total)
+- Single-edit invalid mutations: 9
 - Source provenance: `tool/sources.yml`; pinned Unicode SHA-256 verified
 - Official JSON5 corpus: not vendored; coverage is specification-derived
 - External differential: not used as the conformance oracle

@@ -1,0 +1,6 @@
+/* specification example shape */
+{
+  unquoted: 'value',
+  list: [.5, 0x2a,],
+}
+// trailing comment

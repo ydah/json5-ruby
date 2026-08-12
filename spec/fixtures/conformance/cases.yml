@@ -1,0 +1,423 @@
+fixture_version: 1
+cases:
+  - id: TEXT-TOPLEVEL-001
+    description: A JSON5 text contains one object value with surrounding comments.
+    kind: positive
+    source_file: text/TEXT-TOPLEVEL-001-object.json5
+    expectation:
+      type: equal
+      value:
+        unquoted: value
+        list: [0.5, 42]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: JSON5Text and Examples
+      url: https://spec.json5.org/#examples
+      basis: adapted-example
+
+  - id: VALUE-STRING-001
+    description: A string is a valid top-level JSON5 value.
+    kind: positive
+    source_file: value/VALUE-STRING-001-single-quoted.json5
+    expectation:
+      type: equal
+      value: single-quoted
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: JSON5Value
+      url: https://spec.json5.org/#values
+      basis: derived
+
+  - id: VALUE-BOOLEAN-001
+    description: A Boolean is a valid top-level JSON5 value.
+    kind: positive
+    source_file: value/VALUE-BOOLEAN-001-true.json5
+    expectation:
+      type: equal
+      value: true
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: JSON5Value
+      url: https://spec.json5.org/#values
+      basis: derived
+
+  - id: VALUE-NULL-001
+    description: Null is a valid top-level JSON5 value.
+    kind: positive
+    source_file: value/VALUE-NULL-001-null.json5
+    expectation:
+      type: equal
+      value:
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: JSON5Value
+      url: https://spec.json5.org/#values
+      basis: derived
+
+  - id: OBJECT-KEYWORDS-001
+    description: Literal spellings are accepted as unquoted member names.
+    kind: positive
+    source_file: object/OBJECT-KEYWORDS-001-member-names.json5
+    expectation:
+      type: equal
+      value:
+        "true": 1
+        "false": 2
+        "null": 3
+        "Infinity": 4
+        "NaN": 5
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Objects
+      url: https://spec.json5.org/#objects
+      basis: derived
+
+  - id: ARRAY-TRAILING-001
+    description: An array permits one trailing comma.
+    kind: positive
+    source_file: array/ARRAY-TRAILING-001-single-comma.json5
+    expectation:
+      type: equal
+      value: [1, 2]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Arrays
+      url: https://spec.json5.org/#arrays
+      basis: derived
+
+  - id: WS-UNICODE-001
+    description: JSON5 whitespace includes BOM, NBSP, LS, and PS.
+    kind: positive
+    source_file: whitespace/WS-UNICODE-001-json5-whitespace.json5
+    expectation:
+      type: equal
+      value: [1, 2]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: White Space
+      url: https://spec.json5.org/#white-space
+      basis: derived
+
+  - id: COMMENT-EOL-001
+    description: Single-line comments terminate at LF, CRLF, or LS.
+    kind: positive
+    source_file: comments/COMMENT-EOL-001-line-terminators.json5
+    expectation:
+      type: equal
+      value: [1, 2, 3, 4]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Comments
+      url: https://spec.json5.org/#comments
+      basis: derived
+
+  - id: COMMENT-BLOCK-001
+    description: A block comment closes at the first closing delimiter.
+    kind: positive
+    source_file: comments/COMMENT-BLOCK-001-nested-looking.json5
+    expectation:
+      type: equal
+      value: [1, 2]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Comments
+      url: https://spec.json5.org/#comments
+      basis: derived
+
+  - id: IDENT-ESCAPED-KEYWORD-001
+    description: An escaped keyword spelling is valid as a member name.
+    kind: positive
+    source_file: identifiers/IDENT-ESCAPED-KEYWORD-001-member-name.json5
+    expectation:
+      type: equal
+      value:
+        "true": 1
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Identifier Names
+      url: https://spec.json5.org/#objects
+      basis: derived
+
+  - id: IDENT-UNICODE-001
+    description: ECMAScript 5.1 identifier characters are valid in member names.
+    kind: positive
+    source_file: identifiers/IDENT-UNICODE-001-es5-name.json5
+    expectation:
+      type: equal
+      value:
+        "café": 1
+        "Δelta": 2
+    provenance:
+      standard: ECMAScript
+      version: "5.1"
+      section: 7.6 Identifier Names
+      url: https://262.ecma-international.org/5.1/#sec-7.6
+      basis: derived
+
+  - id: STRING-ESCAPE-001
+    description: Null, hexadecimal, Unicode, non-escape, and slash escapes decode.
+    kind: positive
+    source_file: strings/STRING-ESCAPE-001-forms.json5
+    expectation:
+      type: string_codepoints_sequence
+      value: [[0], [65], [66], [65], [47]]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
+      basis: derived
+
+  - id: STRING-LS-001
+    description: An unescaped U+2028 is accepted in a string with a diagnostic.
+    kind: positive
+    source_file: strings/STRING-LS-001-unescaped.json5
+    expectation:
+      type: equal
+      value: "a b"
+    diagnostics:
+      - code: unescaped_line_separator_in_string
+        byte_offset: 2
+        end_byte_offset: 5
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
+      basis: derived
+
+  - id: STRING-PS-001
+    description: An unescaped U+2029 is accepted in a string with a diagnostic.
+    kind: positive
+    source_file: strings/STRING-PS-001-unescaped.json5
+    expectation:
+      type: equal
+      value: "a b"
+    diagnostics:
+      - code: unescaped_paragraph_separator_in_string
+        byte_offset: 2
+        end_byte_offset: 5
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
+      basis: derived
+
+  - id: NUMBER-DECIMAL-001
+    description: Leading-dot, trailing-dot, and exponent decimal forms are accepted.
+    kind: positive
+    source_file: numbers/NUMBER-DECIMAL-001-json5-forms.json5
+    expectation:
+      type: equal
+      value: [0.5, 1.0, 100.0]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-HEX-001
+    description: Upper- and lower-case hexadecimal forms accept signs.
+    kind: positive
+    source_file: numbers/NUMBER-HEX-001-signed.json5
+    expectation:
+      type: equal
+      value: [42, -15]
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-INFINITY-001
+    description: Signed Infinity is a number value.
+    kind: positive
+    source_file: numbers/NUMBER-INFINITY-001-negative.json5
+    expectation:
+      type: infinity
+      sign: -1
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-NAN-001
+    description: Signed NaN is a number value.
+    kind: positive
+    source_file: numbers/NUMBER-NAN-001-value.json5
+    expectation:
+      type: nan
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-NEGATIVE-ZERO-001
+    description: A minus sign on zero is preserved by numeric conversion.
+    kind: positive
+    source_file: numbers/NUMBER-NEGATIVE-ZERO-001-integer-form.json5
+    expectation:
+      type: negative_zero
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: TEXT-TRAILING-001
+    description: A second top-level value is rejected.
+    kind: negative
+    source_file: invalid/TEXT-TRAILING-001-second-value.json5
+    error:
+      class: parse
+      code: trailing_tokens
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: JSON5Text
+      url: https://spec.json5.org/#grammar
+      basis: derived
+
+  - id: ARRAY-HOLE-001
+    description: Array elisions are not JSON5 values.
+    kind: negative
+    source_file: invalid/ARRAY-HOLE-001-double-comma.json5
+    error:
+      class: parse
+      code: unexpected_token
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Arrays
+      url: https://spec.json5.org/#arrays
+      basis: derived
+
+  - id: OBJECT-DOUBLE-COMMA-001
+    description: An object cannot contain a second trailing comma.
+    kind: negative
+    source_file: invalid/OBJECT-DOUBLE-COMMA-001-after-member.json5
+    error:
+      class: parse
+      code: unexpected_token
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Objects
+      url: https://spec.json5.org/#objects
+      basis: derived
+
+  - id: COMMENT-UNCLOSED-001
+    description: A block comment requires a closing delimiter.
+    kind: negative
+    source_file: invalid/COMMENT-UNCLOSED-001-block.json5
+    error:
+      class: lex
+      code: unterminated_comment
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Comments
+      url: https://spec.json5.org/#comments
+      basis: derived
+
+  - id: IDENT-ESCAPED-KEYWORD-002
+    description: An escaped keyword is an identifier rather than a literal value.
+    kind: negative
+    source_file: invalid/IDENT-ESCAPED-KEYWORD-002-value.json5
+    error:
+      class: parse
+      code: unexpected_token
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Identifier Names and JSON5Value
+      url: https://spec.json5.org/#grammar
+      basis: derived
+
+  - id: NUMBER-LEADING-ZERO-001
+    description: A decimal integer cannot have a leading zero.
+    kind: negative
+    source_file: invalid/NUMBER-LEADING-ZERO-001-decimal.json5
+    error:
+      class: lex
+      code: leading_zero
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: NUMBER-COMMENT-SIGN-001
+    description: A comment cannot separate a sign from its numeric body.
+    kind: negative
+    source_file: invalid/NUMBER-COMMENT-SIGN-001-plus.json5
+    error:
+      class: lex
+      code: invalid_number
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: STRING-ESCAPE-MALFORMED-001
+    description: A hexadecimal escape requires exactly two hexadecimal digits.
+    kind: negative
+    source_file: invalid/STRING-ESCAPE-MALFORMED-001-hex.json5
+    error:
+      class: lex
+      code: invalid_escape
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Strings
+      url: https://spec.json5.org/#strings
+      basis: derived
+
+  - id: NUMBER-EXPONENT-001
+    description: An exponent requires at least one decimal digit.
+    kind: negative
+    source_file: invalid/NUMBER-EXPONENT-001-missing-digits.json5
+    error:
+      class: lex
+      code: invalid_number
+    provenance:
+      standard: JSON5
+      version: "1.0.0"
+      section: Numbers
+      url: https://spec.json5.org/#numbers
+      basis: derived
+
+  - id: IDENT-KEYWORD-SUFFIX-001
+    description: Maximal munch makes truex an identifier, not a Boolean plus suffix.
+    kind: negative
+    source_file: invalid/IDENT-KEYWORD-SUFFIX-001-truex.json5
+    error:
+      class: parse
+      code: unexpected_token
+    provenance:
+      standard: ECMAScript
+      version: "5.1"
+      section: 7.6 Identifier Names
+      url: https://262.ecma-international.org/5.1/#sec-7.6
+      basis: derived
