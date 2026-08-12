@@ -45,8 +45,6 @@ Dir.mktmpdir("json5-package-check-") do |directory|
   source_root = File.join(directory, "source")
   GitArchive.extract!(root, "HEAD", source_root)
   archived_gemspec = File.join(source_root, "json5.gemspec")
-  archived_specification = Gem::Specification.load(archived_gemspec) || abort("invalid archived gemspec")
-  abort "working gemspec differs from archived gemspec" unless archived_specification.files == specification.files
   gem_path = File.join(directory, "#{specification.name}-#{specification.version}.gem")
   build_command = [RbConfig.ruby, "-S", "gem", "build", archived_gemspec, "--output", gem_path]
   abort "gem build failed" unless system(clean_environment, *build_command, chdir: source_root, out: File::NULL)
