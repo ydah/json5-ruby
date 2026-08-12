@@ -10,6 +10,14 @@ RSpec.describe "JSON5 number lexing" do
     expect(first_token("+NaN").value).to eq("+NaN")
   end
 
+  it "enforces number limits for unsigned special numbers" do
+    limits = JSON5::Limits.new(max_number_bytes: 1)
+    %w[Infinity NaN].each do |source|
+      expect { JSON5.parse(source, limits: limits) }
+        .to raise_error(JSON5::LimitError, /number exceeds max_number_bytes/)
+    end
+  end
+
   it "accepts JSON5 decimal and hexadecimal forms" do
     expect(%w[0 1 1. 0.5 .5 1.e2 0x2A -0].map { |source| first_token(source).value }).to eq(%w[0 1 1. 0.5 .5 1.e2 0x2A -0])
   end

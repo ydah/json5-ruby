@@ -160,18 +160,20 @@ module JSON5
 
     def record_trivia(kind, start)
       return unless @preserve_trivia
-      @leading_trivia << Trivia.new(kind, start.byte_offset, input.index, input.byteslice(start.byte_offset))
+      raw = input.byteslice(start.byte_offset).freeze
+      @leading_trivia << Trivia.new(kind, start.byte_offset, input.index, raw)
     end
 
     def scan_identifier
-      start = input.index
+      start = input.mark
       units = []
       consume_identifier_character(units, first: true)
       consume_identifier_character(units, first: false) while identifier_continuation?
-      raw = input.byteslice(start)
+      raw = input.byteslice(start.byte_offset)
       name = ECMAString.new(units)
       if KEYWORDS.key?(raw) && raw.ascii_only?
         kind = KEYWORDS.fetch(raw)
+        enforce_number_limit(start) if %i[INFINITY NAN].include?(kind)
         value = %i[INFINITY NAN].include?(kind) ? NumberValue.new(raw) : name
         return [kind, value]
       end
