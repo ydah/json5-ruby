@@ -145,6 +145,8 @@ jobs:
         run: bundle exec rake "benchmark:check[benchmark/results/baseline.json,benchmark/results/baseline.json,0]"
       - name: Verify deterministic benchmark fixtures
         run: bundle exec rake benchmark:fixtures
+      - name: Verify pinned benchmark builder
+        run: bundle exec rake benchmark:builder
       - name: Measure current parser
         run: ruby benchmark/run.rb --iterations=25 --warmup=5 --output=benchmark-ci.json
       - name: Print benchmark summary

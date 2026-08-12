@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "open3"
+
+root = File.expand_path("..", __dir__)
+trusted = File.read(File.join(root, "benchmark/trusted_builder.commit")).strip
+abort "trusted benchmark builder must be a full Git SHA" unless trusted.match?(/\A[0-9a-f]{40}\z/)
+
+_output, error, status = Open3.capture3("git", "-C", root, "cat-file", "-e", "#{trusted}^{commit}")
+abort "trusted benchmark builder commit is unavailable: #{error}" unless status.success?
+_output, _error, status = Open3.capture3("git", "-C", root, "merge-base", "--is-ancestor", trusted, "HEAD")
+abort "trusted benchmark builder is not an ancestor of the release" unless status.success?
+
+fixture_output, error, status = Open3.capture3(
+  "git", "-C", root, "ls-tree", "-r", "--name-only", trusted, "--", "benchmark/fixtures"
+)
+abort "cannot enumerate trusted benchmark fixtures: #{error}" unless status.success?
+critical_paths = %w[
+  .github/workflows/benchmark-gate.yml
+  benchmark/baseline.commit
+  benchmark/compare.rb
+  benchmark/fixtures.yml
+  benchmark/gate.rb
+  benchmark/run.rb
+  benchmark/worker.rb
+  script/benchmark_archive.rb
+  script/check_benchmark_evidence
+  script/extract_benchmark_archive
+  script/git_archive.rb
+  script/git_tree_verifier.rb
+] + fixture_output.lines(chomp: true)
+
+_output, _error, status = Open3.capture3(
+  "git", "-C", root, "diff", "--quiet", trusted, "HEAD", "--", *critical_paths
+)
+abort "benchmark trust boundary differs from the pinned builder; rotate the builder pin" unless status.success?
+
+puts "trusted benchmark builder: #{trusted}"

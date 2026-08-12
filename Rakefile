@@ -47,6 +47,11 @@ task :package do
 end
 
 namespace :benchmark do
+  desc "Verify benchmark code and fixtures against the pinned trusted builder"
+  task :builder do
+    ruby "script/check_trusted_benchmark_builder"
+  end
+
   desc "Verify deterministic benchmark fixtures"
   task :fixtures do
     ruby "script/check_benchmark_fixtures"
@@ -84,7 +89,7 @@ namespace :release do
   end
 
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
-  task check: %w[release:clean spec generated conformance fuzz security package benchmark:fixtures]
+  task check: %w[release:clean spec generated conformance fuzz security package benchmark:builder benchmark:fixtures]
 end
 
 release_prerequisites = Rake::Task[:release].prerequisites

@@ -110,20 +110,22 @@ regression percentages. The comparison requires identical fixture/result
 checksums, Ruby/OS/CPU/compiler/host metadata, warmup, batch, and iteration
 settings, YJIT state, and relevant environment knobs; incompatible or invalid
 results are rejected. GitHub-hosted CI uploads a report-only artifact because
-those runners do not provide a stable performance environment. Maintainers can
-manually run the default-branch `Benchmark Gate` workflow with a reviewed full
-candidate SHA. The base is fixed by `benchmark/baseline.commit`; callers cannot
-substitute it. The default-branch workflow revision supplies the trusted
-harness, comparator, manifest, and fixtures on a one-job `ephemeral` +
+those runners do not provide a stable performance environment. Maintainers run
+the `Benchmark Gate` workflow at the immutable `benchmark-builder-v1` tag with
+a reviewed full candidate SHA. The base is fixed by
+`benchmark/baseline.commit`; callers cannot substitute it.
+`benchmark/trusted_builder.commit` pins the workflow revision that supplies the
+trusted harness, comparator, manifest, and fixtures on a one-job `ephemeral` +
 `json5-benchmark` self-hosted runner. It covers value, lexer, document, and error
 paths, enforces both 5% thresholds, and checks 1x/2x/4x linearity. Never attach
 the label to a persistent runner: candidate parser code is executed, so the
 runner must be isolated, one-time, and kept on a stable power/performance
 profile.
 
-The workflow artifact is a tar archive containing aggregate `evidence.json` and
-all raw measurements. A separate GitHub-hosted job revalidates it and creates a
-GitHub artifact attestation bound to the exact workflow and release commit.
+The workflow artifact is a tar archive containing aggregate `evidence.json`, a
+SHA-256 file manifest, and all raw measurements. A separate GitHub-hosted job
+revalidates it and creates a GitHub artifact attestation bound to the pinned
+builder workflow. The signed contents bind the exact candidate release commit.
 Before release, set `JSON5_BENCHMARK_EVIDENCE` to the downloaded `.tar.gz` file;
 the release task verifies that attestation before it accepts the fixed base,
 exact release/harness commit, complete manifest coverage, passing comparisons,
