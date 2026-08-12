@@ -33,8 +33,10 @@ transcoded.
 `JSON5.parse` returns Ruby values by default. Use `number_mode: :float` or
 `:lexeme`, `string_mode: :code_units` for exact UTF-16 code units, and
 `duplicate_keys: :first`, `:error`, or `:preserve` when the default last-value
-policy is not appropriate. Lone surrogates require code-unit mode or
-`parse_document` because Ruby UTF-8 strings cannot represent them losslessly.
+policy is not appropriate. Lone surrogates in values require code-unit mode or
+`parse_document`; `duplicate_keys: :preserve` also retains lone-surrogate
+member names as `JSON5::ECMAString` keys because Ruby UTF-8 strings cannot
+represent them losslessly.
 
 ```ruby
 document = JSON5.parse_document("{ /* keep me */ answer: 0x2a, }")
