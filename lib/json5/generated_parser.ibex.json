@@ -161,7 +161,7 @@
     "emit": "ruby",
     "frozen": true,
     "grammar_ir": {
-      "digest": "sha256:b75f76fb893a66d6c5126b29566c483f76a75354a5ecf7f4407857e9c915dab2",
+      "digest": "sha256:f1accc80fdeca8bc08147efc963285bafcc414644faa8b26642e9f55fbc0887b",
       "parser_contract": {
         "algorithm": {
           "explicit": false,
@@ -189,7 +189,7 @@
     {
       "kind": "parser",
       "path": "lib/json5/generated_parser.rb",
-      "sha256": "96ee043cb1f683a10962cea1d78c7e33be621df885df93d8b6b2f5b7a16f2953",
+      "sha256": "f37dac77fe04a3888a28a4518d32997f80035873343547a50cedbf8b3d1fc080",
       "bytesize": 393043
     }
   ]

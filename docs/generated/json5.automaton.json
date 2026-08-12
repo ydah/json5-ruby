@@ -2,7 +2,7 @@
   "ibex_ir": "automaton",
   "schema_version": 1,
   "algorithm": "lalr1",
-  "grammar_digest": "sha256:b75f76fb893a66d6c5126b29566c483f76a75354a5ecf7f4407857e9c915dab2",
+  "grammar_digest": "sha256:f1accc80fdeca8bc08147efc963285bafcc414644faa8b26642e9f55fbc0887b",
   "grammar": {
     "ibex_ir": "grammar",
     "schema_version": 1,

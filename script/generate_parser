@@ -29,13 +29,28 @@ Dir.chdir(root) do
   File.open(metrics, "w") { |file| run.call("metrics", "--algorithm=lalr", "--format=json", grammar, out: file) }
   run.call("--warnings=all,error", "--algorithm=lalr", "-E", "-F", "--manifest=#{manifest}", "-o", parser, grammar)
 
-  parser_source = GeneratedArtifacts.canonicalize(File.read(parser), root: root)
-  GeneratedArtifacts.write_canonical(parser, parser_source)
-  GeneratedArtifacts.write_canonical(
-    manifest,
-    GeneratedArtifacts.canonicalize_manifest(File.read(manifest), root: root, parser_source: parser_source)
+  automaton_source, raw_digest, canonical_digest = GeneratedArtifacts.canonicalize_automaton(
+    File.read(automaton), root: root
   )
-  [automaton, verification, metrics].each do |path|
-    GeneratedArtifacts.write_canonical(path, GeneratedArtifacts.canonicalize(File.read(path), root: root))
-  end
+  parser_source = GeneratedArtifacts.canonicalize_parser(
+    File.read(parser), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest
+  )
+  verification_source = GeneratedArtifacts.canonicalize_report(
+    File.read(verification), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest
+  )
+  metrics_source = GeneratedArtifacts.canonicalize_report(
+    File.read(metrics), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest
+  )
+  manifest_source = GeneratedArtifacts.canonicalize_manifest(
+    File.read(manifest), root: root, parser_source: parser_source
+  )
+  manifest_document = JSON.parse(manifest_source)
+  GeneratedArtifacts.replace_digest(manifest_document, raw_digest, canonical_digest)
+  manifest_source = "#{JSON.pretty_generate(manifest_document)}\n"
+
+  GeneratedArtifacts.write_canonical(parser, parser_source)
+  GeneratedArtifacts.write_canonical(manifest, manifest_source)
+  GeneratedArtifacts.write_canonical(automaton, automaton_source)
+  GeneratedArtifacts.write_canonical(verification, verification_source)
+  GeneratedArtifacts.write_canonical(metrics, metrics_source)
 end

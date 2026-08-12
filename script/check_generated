@@ -12,25 +12,34 @@ expected_manifest = File.join(root, "lib/json5/generated_parser.ibex.json")
 Dir.mktmpdir("json5-generated-check-") do |directory|
   parser = File.join(directory, "generated_parser.rb")
   manifest = File.join(directory, "generated_parser.ibex.json")
-  command = [
-    "bundle", "exec", "ibex",
-    "--warnings=all,error",
-    "--algorithm=lalr",
-    "-E", "-F",
-    "--manifest=#{manifest}",
-    "-o", parser,
-    grammar
-  ]
-  Dir.chdir(root) { abort "generated parser is stale" unless system(*command) }
+  automaton = File.join(directory, "automaton.json")
+  command = ["bundle", "exec", "ibex", "--warnings=all,error", "--algorithm=lalr", "--emit=automaton-ir", grammar]
+  Dir.chdir(root) do
+    File.open(automaton, "w") { |file| abort "generated parser is stale" unless system(*command, out: file) }
+    parser_command = [
+      "bundle", "exec", "ibex", "--warnings=all,error", "--algorithm=lalr", "-E", "-F",
+      "--manifest=#{manifest}", "-o", parser, grammar
+    ]
+    abort "generated parser is stale" unless system(*parser_command)
+  end
 
-  replacements = {
-    File.expand_path(parser) => "lib/json5/generated_parser.rb",
-    File.expand_path(manifest) => "lib/json5/generated_parser.ibex.json"
-  }
-  parser_source = GeneratedArtifacts.canonicalize(File.read(parser), root: root, replacements: replacements)
-  manifest_source = GeneratedArtifacts.canonicalize_manifest(
-    File.read(manifest), root: root, parser_source: parser_source, replacements: replacements
+  _automaton_source, raw_digest, canonical_digest = GeneratedArtifacts.canonicalize_automaton(
+    File.read(automaton), root: root, replacements: { File.expand_path(automaton) => "docs/generated/json5.automaton.json" }
   )
+  parser_source = GeneratedArtifacts.canonicalize_parser(
+    File.read(parser), root: root, grammar_digest: raw_digest, canonical_digest: canonical_digest,
+    replacements: { File.expand_path(parser) => "lib/json5/generated_parser.rb" }
+  )
+  manifest_source = GeneratedArtifacts.canonicalize_manifest(
+    File.read(manifest), root: root, parser_source: parser_source,
+    replacements: {
+      File.expand_path(parser) => "lib/json5/generated_parser.rb",
+      File.expand_path(manifest) => "lib/json5/generated_parser.ibex.json"
+    }
+  )
+  manifest_document = JSON.parse(manifest_source)
+  GeneratedArtifacts.replace_digest(manifest_document, raw_digest, canonical_digest)
+  manifest_source = "#{JSON.pretty_generate(manifest_document)}\n"
   abort "generated parser is stale" unless parser_source == File.read(expected_parser)
   abort "generated parser manifest is stale" unless manifest_source == File.read(expected_manifest)
 end
