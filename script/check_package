@@ -65,7 +65,7 @@ Dir.mktmpdir("json5-package-check-") do |directory|
   install_directory = File.join(directory, "gem-home")
   install_command = [
     RbConfig.ruby, "-S", "gem", "install", gem_path,
-    "--install-dir", install_directory, "--ignore-dependencies", "--no-document"
+    "--local", "--install-dir", install_directory, "--ignore-dependencies", "--no-document"
   ]
   abort "gem install failed" unless system(clean_environment, *install_command, out: File::NULL)
 
