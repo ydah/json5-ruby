@@ -256,7 +256,7 @@ module JSON5
         end_byte_offset: token.end_byte,
         line: token.line,
         column: token.column,
-        unexpected: token.kind.to_s,
+        unexpected: PublicTokenNames.name(token.kind),
         excerpt: @input.excerpt_at(token.start_byte)
       )
     end

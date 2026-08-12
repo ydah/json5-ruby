@@ -24,9 +24,28 @@ RSpec.describe "JSON5.parse" do
 
   it "rejects a second top-level value" do
     expect { JSON5.parse("true false") }.to raise_error(JSON5::ParseError) { |error|
-      expect(error.code).to eq("unexpected_token")
-      expect(error.expected).not_to be_empty
+      expect(error.code).to eq("trailing_tokens")
+      expect(error.unexpected).to eq("false")
+      expect(error.expected).to eq(["end of input"])
     }
+  end
+
+  it "translates parser token names into a stable public vocabulary" do
+    cases = {
+      "" => ["end of input", ["value"]],
+      "{" => ["end of input", ["member name", "}"]],
+      "{a}" => ["}", [":"]],
+      "{a:}" => ["}", ["value"]],
+      "{a: 1 b: 2}" => ["identifier", ["}", ","]]
+    }
+
+    cases.each do |source, (unexpected, expected)|
+      expect { JSON5.parse(source) }.to raise_error(JSON5::ParseError) { |error|
+        expect(error.unexpected).to eq(unexpected)
+        expect(error.expected).to eq(expected)
+        expect(error.message).not_to match(/\$eof|[A-Z_]{2,}|'[{}\[\]:,]'/)
+      }
+    end
   end
 
   it "exposes valid? as a parser wrapper" do

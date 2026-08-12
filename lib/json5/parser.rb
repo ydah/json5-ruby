@@ -232,14 +232,18 @@ module JSON5
     end
 
     def translate_parse_error(error)
-      expected = error.respond_to?(:expected_tokens) ? error.expected_tokens : nil
-      unexpected = error.respond_to?(:token_name) ? error.token_name : nil
+      internal_expected = error.respond_to?(:expected_tokens) ? contextual_expected(error.expected_tokens) : nil
+      internal_unexpected = error.respond_to?(:token_name) ? error.token_name : nil
+      trailing_tokens = internal_unexpected != "$eof" && internal_expected&.include?("$eof") &&
+        @lexer&.nesting_depth == 0
+      expected = trailing_tokens ? ["end of input"] : PublicTokenNames.expected(internal_expected)
+      unexpected = PublicTokenNames.name(internal_unexpected || "token")
       token = @lexer&.last_token
-      message = "unexpected #{unexpected || 'token'}"
+      message = "unexpected #{unexpected}"
       message += "; expected #{expected.join(', ')}" if expected && !expected.empty?
       ParseError.new(
         message,
-        code: "unexpected_token",
+        code: trailing_tokens ? "trailing_tokens" : "unexpected_token",
         filename: @options.fetch(:filename),
         byte_offset: token&.start_byte || @input.index,
         end_byte_offset: token&.end_byte || @input.index,
@@ -248,6 +252,17 @@ module JSON5
         unexpected: unexpected,
         expected: expected
       )
+    end
+
+    def contextual_expected(expected_tokens)
+      expected = Array(expected_tokens).dup
+      case @lexer&.current_container
+      when "{"
+        expected -= ["$eof", "']'"]
+      when "["
+        expected -= ["$eof", "'}'"]
+      end
+      expected
     end
 
     def enrich_error(error)
