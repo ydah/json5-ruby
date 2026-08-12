@@ -21,7 +21,7 @@ module JSON5
       @lone_surrogate = lone_surrogate
       @duplicate_keys = duplicate_keys
       @limits = limits
-      @diagnostics = DiagnosticSink.build(diagnostics)
+      @diagnostics = DiagnosticSink.build(diagnostics, filename: filename)
       @freeze_values = freeze_values
       @source = source
       @filename = filename
@@ -63,6 +63,11 @@ module JSON5
       @freeze_values ? deep_freeze(result) : result
     rescue JSON5::Error => error
       raise contextual_error(error, token)
+    end
+
+    def literal(value, result)
+      take_value_token(value)
+      result
     end
 
     def member_name(value)

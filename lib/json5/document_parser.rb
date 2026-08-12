@@ -5,7 +5,7 @@ module JSON5
     def initialize(source, limits:, diagnostics:, filename:, preserve_trivia: true, collected_diagnostics: [])
       @source = source
       @limits = limits
-      @input = Input.new(source, limits: limits)
+      @input = Input.new(source, limits: limits, filename: filename)
       @lexer = Lexer.new(
         @input,
         limits: limits,

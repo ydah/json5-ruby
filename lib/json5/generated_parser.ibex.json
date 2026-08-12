@@ -3,12 +3,12 @@
   "schema_version": 1,
   "input": {
     "root": "grammar/json5.y",
-    "sha256": "a8bf5904de3fe22001da8eb77a70b714227d4a5349931ce4cd6c99a6d2813810",
+    "sha256": "71b8681824f08491883587e8dcb5fbfb8ee6bf8409b7ce9ef588706551087483",
     "files": [
       {
         "path": "grammar/json5.y",
-        "sha256": "397ef881883520c3aa67574bcf6c38cc56354da539ca923e5d84c2d9d89ab400",
-        "bytesize": 1935
+        "sha256": "07e19e4149e374e22b7648ea6d9cdfaa4034fa3e4508d0adcbe4feb780c6ccce",
+        "bytesize": 2013
       }
     ]
   },
@@ -161,7 +161,7 @@
     "emit": "ruby",
     "frozen": true,
     "grammar_ir": {
-      "digest": "sha256:f1accc80fdeca8bc08147efc963285bafcc414644faa8b26642e9f55fbc0887b",
+      "digest": "sha256:909e79000abdfa8553f44868fb32ac96461f6e4c75f97d6ad4c2aa78f5917586",
       "parser_contract": {
         "algorithm": {
           "explicit": false,
@@ -189,8 +189,8 @@
     {
       "kind": "parser",
       "path": "lib/json5/generated_parser.rb",
-      "sha256": "f37dac77fe04a3888a28a4518d32997f80035873343547a50cedbf8b3d1fc080",
-      "bytesize": 393043
+      "sha256": "df0c7ca4c589201686238048c1f5540a268ed8f3483d3160faee41ac862b5461",
+      "bytesize": 393109
     }
   ]
 }

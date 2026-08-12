@@ -11,9 +11,9 @@ rule
     | array { result = val[0] }
     | STRING { result = @builder.string(val[0]) }
     | NUMBER { result = @builder.number(val[0]) }
-    | TRUE { result = true }
-    | FALSE { result = false }
-    | NULL { result = nil }
+    | TRUE { result = @builder.literal(val[0], true) }
+    | FALSE { result = @builder.literal(val[0], false) }
+    | NULL { result = @builder.literal(val[0], nil) }
     | INFINITY { result = @builder.number(val[0]) }
     | NAN { result = @builder.number(val[0]) }
 

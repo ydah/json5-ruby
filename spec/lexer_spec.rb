@@ -53,10 +53,10 @@ RSpec.describe JSON5::Lexer do
   end
 
   it "rejects invalid UTF-8" do
-    source = "1\n\xC3\x28".b.force_encoding(Encoding::UTF_8)
+    source = "あ\r\n\xC3\x28".b.force_encoding(Encoding::UTF_8)
     expect { JSON5::Input.new(source) }.to raise_error(JSON5::EncodingError) { |error|
-      expect(error.byte_offset).to eq(2)
-      expect(error.end_byte_offset).to eq(3)
+      expect(error.byte_offset).to eq(5)
+      expect(error.end_byte_offset).to eq(6)
       expect(error.line).to eq(2)
       expect(error.column).to eq(1)
       expect(error.excerpt).to include("�(")

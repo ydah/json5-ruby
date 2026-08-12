@@ -34,13 +34,29 @@ RSpec.describe "JSON5 public API" do
 
     oversized_reader = Object.new
     oversized_reader.define_singleton_method(:read) { |_size| "123456789" }
-    expect { JSON5.load(oversized_reader, limits: limits) }.to raise_error(JSON5::LimitError) { |error|
+    expect { JSON5.load(oversized_reader, filename: "input.json5", limits: limits) }.to raise_error(JSON5::LimitError) { |error|
       expect(error.code).to eq("maximum_input_size_exceeded")
       expect(error.byte_offset).to eq(3)
+      expect(error.filename).to eq("input.json5")
     }
   end
 
   it "rejects unknown options rather than silently ignoring them" do
     expect { JSON5.parse("null", typo: true) }.to raise_error(ArgumentError)
+  end
+
+  it "validates load and document configuration at the API boundary" do
+    expect { JSON5.load(StringIO.new("1"), limits: Object.new) }
+      .to raise_error(ArgumentError, /limits must be/)
+    expect { JSON5.parse_document("1", limits: Object.new) }
+      .to raise_error(ArgumentError, /limits must be/)
+    expect { JSON5.parse_document("1", preserve_trivia: "yes") }
+      .to raise_error(ArgumentError, /preserve_trivia must be/)
+    expect { JSON5.parse_document("1", number_mode: :float) }
+      .to raise_error(ArgumentError, /unknown options: number_mode/)
+    expect { JSON5.parse("1", preserve_trivia: true) }
+      .to raise_error(ArgumentError, /unknown options: preserve_trivia/)
+    expect { JSON5.parse("1", freeze: "yes") }
+      .to raise_error(ArgumentError, /freeze must be/)
   end
 end

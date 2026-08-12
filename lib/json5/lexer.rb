@@ -480,7 +480,7 @@ module JSON5
         code: code,
         filename: @filename,
         byte_offset: offset,
-        end_byte_offset: [input.index, offset + 1].max,
+        end_byte_offset: [[input.index, offset + 1].max, input.source.bytesize].min,
         line: position.line,
         column: position.column,
         excerpt: input.excerpt_at(offset)

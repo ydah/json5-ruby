@@ -6,8 +6,8 @@ Generated from `docs/conformance-matrix.md`.
 - ECMAScript lexical baseline: 5.1 / Unicode 3.0.0
 - Ibex: 0.3.0, embedded Pure Ruby parser
 - Supported Ruby CI matrix: 3.2, 3.3, 3.4, 4.0
-- Matrix rows: 24
-- Covered: 24
+- Matrix rows: 27
+- Covered: 27
 - Planned: 0
 - Blocked: 0
 - Generated automaton conflicts: 0

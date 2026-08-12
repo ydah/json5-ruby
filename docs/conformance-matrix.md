@@ -27,5 +27,8 @@ ECMAScript 5.1 lexical rules used by it.
 | UNICODE-001 | ECMAScript 5.1 IdentifierName | pinned Unicode 3.0.0 predicates match every BMP code point | unicode specs | unicode specs | `lib/json5/unicode_tables.rb` | covered |
 | LIMIT-001 | API limits | configured limits fail early | - | API specs | `lib/json5/limits.rb` | covered |
 | INPUT-001 | API load | load enforces limits even when a reader ignores chunk size | - | API specs | `lib/json5/parser.rb` | covered |
+| API-001 | API option validation | load and Document reject invalid or unsupported options | - | API specs | `lib/json5/parser.rb` | covered |
 | ERROR-001 | Error model | parser and builder errors expose source context | - | adversarial specs | `lib/json5/errors.rb` | covered |
+| ERROR-002 | Error model | EOF diagnostics never extend beyond the source | - | adversarial specs | `lib/json5/lexer.rb` | covered |
+| PERF-001 | Resource safety | literal token context is released after reduction | - | adversarial specs | `lib/json5/ruby_value_builder.rb` | covered |
 | DOC-001 | Document mode | lossless document spans and trivia | document specs | - | `lib/json5/document_parser.rb` | covered |

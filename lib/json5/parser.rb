@@ -14,6 +14,8 @@ module JSON5
       preserve_trivia: true,
       borrow_source: false
     }.freeze
+    PARSE_OPTION_KEYS = (DEFAULT_OPTIONS.keys - %i[preserve_trivia borrow_source]).freeze
+    DOCUMENT_OPTION_KEYS = %i[diagnostics limits filename preserve_trivia borrow_source].freeze
 
     def self.parse(source, **options)
       new(source, **options).parse
@@ -23,20 +25,26 @@ module JSON5
       unless io.respond_to?(:read)
         raise TypeError, "io must respond to #read"
       end
+      validate_option_keys!(options, PARSE_OPTION_KEYS)
       limits = options.fetch(:limits, Limits.default)
-      source = read_source(io, limits)
+      validate_limits_option!(limits)
+      source = read_source(io, limits, filename: options.fetch(:filename, nil))
       source = source.dup.force_encoding(Encoding::UTF_8) if source.encoding == Encoding::ASCII_8BIT
       parse(source, **options)
     end
 
     def self.parse_document(source, **options)
-      unknown_options = options.keys - DEFAULT_OPTIONS.keys
-      unless unknown_options.empty?
-        raise ArgumentError, "unknown options: #{unknown_options.map(&:to_s).sort.join(', ')}"
-      end
+      validate_option_keys!(options, DOCUMENT_OPTION_KEYS)
       merged = DEFAULT_OPTIONS.merge(options)
+      validate_limits_option!(merged.fetch(:limits))
+      validate_diagnostics_option!(merged.fetch(:diagnostics))
+      validate_boolean_option!(merged.fetch(:preserve_trivia), :preserve_trivia)
+      validate_boolean_option!(merged.fetch(:borrow_source), :borrow_source)
       unless source.is_a?(String)
         raise TypeError, "source must be a String"
+      end
+      if merged[:limits].max_input_bytes && source.bytesize > merged[:limits].max_input_bytes
+        Input.new(source, limits: merged.fetch(:limits), filename: merged.fetch(:filename))
       end
       owned_source = merged.fetch(:borrow_source) ? source : source.dup.freeze
       collected_diagnostics = []
@@ -64,7 +72,7 @@ module JSON5
       ).parse
     end
 
-    def self.read_source(io, limits)
+    def self.read_source(io, limits, filename: nil)
       return io.read unless limits.max_input_bytes
       source = String.new
       chunk_size = [limits.max_input_bytes + 1, 16 * 1024].min
@@ -77,6 +85,7 @@ module JSON5
         raise LimitError.new(
           "input exceeds max_input_bytes",
           code: "maximum_input_size_exceeded",
+          filename: filename,
           byte_offset: limits.max_input_bytes,
           end_byte_offset: source.bytesize,
           excerpt: source.byteslice([limits.max_input_bytes - 40, 0].max...source.bytesize + 40)&.scrub
@@ -86,13 +95,14 @@ module JSON5
     end
 
     def initialize(source, **options)
-      unknown_options = options.keys - DEFAULT_OPTIONS.keys
-      unless unknown_options.empty?
-        raise ArgumentError, "unknown options: #{unknown_options.map(&:to_s).sort.join(', ')}"
-      end
+      self.class.send(:validate_option_keys!, options, PARSE_OPTION_KEYS)
       @options = DEFAULT_OPTIONS.merge(options)
       validate_options
-      @input = Input.new(source, limits: @options.fetch(:limits))
+      @input = Input.new(
+        source,
+        limits: @options.fetch(:limits),
+        filename: @options.fetch(:filename)
+      )
     end
 
     def parse
@@ -125,14 +135,34 @@ module JSON5
     private
 
     def validate_options
-      limits = @options.fetch(:limits)
-      unless limits.is_a?(Limits)
-        raise ArgumentError, "limits must be a JSON5::Limits"
-      end
-      unless @options.fetch(:diagnostics).nil? || @options.fetch(:diagnostics) == :ignore ||
-        @options.fetch(:diagnostics).is_a?(Array) || @options.fetch(:diagnostics).respond_to?(:call)
-        raise ArgumentError, "diagnostics must be an Array, callable, :ignore, or nil"
-      end
+      self.class.send(:validate_limits_option!, @options.fetch(:limits))
+      self.class.send(:validate_diagnostics_option!, @options.fetch(:diagnostics))
+      self.class.send(:validate_boolean_option!, @options.fetch(:freeze), :freeze)
+    end
+
+    def self.validate_option_keys!(options, allowed_keys)
+      unknown_options = options.keys - allowed_keys
+      return if unknown_options.empty?
+
+      raise ArgumentError, "unknown options: #{unknown_options.map(&:to_s).sort.join(', ')}"
+    end
+
+    def self.validate_limits_option!(limits)
+      return if limits.is_a?(Limits)
+
+      raise ArgumentError, "limits must be a JSON5::Limits"
+    end
+
+    def self.validate_diagnostics_option!(diagnostics)
+      return if diagnostics.nil? || diagnostics == :ignore || diagnostics.is_a?(Array) || diagnostics.respond_to?(:call)
+
+      raise ArgumentError, "diagnostics must be an Array, callable, :ignore, or nil"
+    end
+
+    def self.validate_boolean_option!(value, name)
+      return if value == true || value == false
+
+      raise ArgumentError, "#{name} must be true or false"
     end
 
     def translate_parse_error(error)

@@ -46,6 +46,46 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(duplicate_error.excerpt).to include("a: 2")
   end
 
+  it "does not retain literal token context after reduction" do
+    source = "[#{Array.new(1_000, 'true').join(',')}]"
+    input = JSON5::Input.new(source, limits: JSON5::Limits.unbounded)
+    builder = JSON5::RubyValueBuilder.new(limits: JSON5::Limits.unbounded)
+    lexer = JSON5::Lexer.new(input, limits: JSON5::Limits.unbounded)
+
+    JSON5::GeneratedParser.new(lexer, builder).parse_tokens
+
+    expect(builder.instance_variable_get(:@value_tokens)).to be_empty
+  end
+
+  it "keeps input error context and valid EOF spans" do
+    input_error = begin
+      JSON5.parse("\xC3\x28".b.force_encoding(Encoding::UTF_8), filename: "config.json5")
+    rescue JSON5::Error => error
+      error
+    end
+    expect(input_error.filename).to eq("config.json5")
+    expect(input_error.line).to eq(1)
+    expect(input_error.column).to eq(1)
+
+    limit_error = begin
+      JSON5.parse("1234", filename: "config.json5", limits: JSON5::Limits.new(max_input_bytes: 3))
+    rescue JSON5::Error => error
+      error
+    end
+    expect(limit_error.filename).to eq("config.json5")
+    expect(limit_error.line).to eq(1)
+    expect(limit_error.column).to eq(4)
+
+    ["\"", "1e"].each do |source|
+      error = begin
+        JSON5.parse(source)
+      rescue JSON5::Error => raised
+        raised
+      end
+      expect(error.end_byte_offset).to be <= source.bytesize
+    end
+  end
+
   it "preserves negative zero and special number semantics" do
     native = JSON5.parse("-0")
     float = JSON5.parse("-0", number_mode: :float)
@@ -79,5 +119,11 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(callbacks.map(&:code)).to eq(["unescaped_paragraph_separator_in_string"])
     expect(callbacks.first.line).to eq(1)
     expect(callbacks.first.column).to eq(3)
+  end
+
+  it "includes filenames in builder diagnostics" do
+    diagnostics = []
+    JSON5.parse("'\\uD800'", filename: "config.json5", lone_surrogate: :replace, diagnostics: diagnostics)
+    expect(diagnostics.first.filename).to eq("config.json5")
   end
 end

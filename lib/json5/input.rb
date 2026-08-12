@@ -6,19 +6,37 @@ module JSON5
 
     attr_reader :source, :index, :line, :column, :line_start_byte
 
-    def initialize(source, limits: Limits.default)
+    def initialize(source, limits: Limits.default, filename: nil)
       unless source.is_a?(String)
         raise TypeError, "source must be a String"
       end
+      unless limits.is_a?(Limits)
+        raise ArgumentError, "limits must be a JSON5::Limits"
+      end
+      @filename = filename
       unless [Encoding::UTF_8, Encoding::US_ASCII].include?(source.encoding)
         raise EncodingError.new(
           "source must be UTF-8 or US-ASCII",
           code: "invalid_encoding",
+          filename: filename,
           byte_offset: 0,
           end_byte_offset: [source.bytesize, 1].min,
           line: 1,
           column: 1,
           excerpt: excerpt_for(source, 0)
+        )
+      end
+      if limits.max_input_bytes && source.bytesize > limits.max_input_bytes
+        line, column = position_for_limit(source, limits.max_input_bytes)
+        raise LimitError.new(
+          "input exceeds max_input_bytes",
+          code: "maximum_input_size_exceeded",
+          filename: filename,
+          byte_offset: limits.max_input_bytes,
+          end_byte_offset: source.bytesize,
+          line: line,
+          column: column,
+          excerpt: excerpt_for(source, limits.max_input_bytes)
         )
       end
       unless source.valid_encoding?
@@ -27,20 +45,12 @@ module JSON5
         raise EncodingError.new(
           "source is not valid UTF-8",
           code: "invalid_encoding",
+          filename: filename,
           byte_offset: offset,
           end_byte_offset: [offset + 1, source.bytesize].min,
           line: line,
           column: column,
           excerpt: excerpt_for(source, offset)
-        )
-      end
-      if limits.max_input_bytes && source.bytesize > limits.max_input_bytes
-        raise LimitError.new(
-          "input exceeds max_input_bytes",
-          code: "maximum_input_size_exceeded",
-          byte_offset: limits.max_input_bytes,
-          end_byte_offset: source.bytesize,
-          excerpt: excerpt_for(source, limits.max_input_bytes)
         )
       end
 
@@ -163,6 +173,7 @@ module JSON5
       raise EncodingError.new(
         "invalid UTF-8 sequence",
         code: "invalid_encoding",
+        filename: @filename,
         byte_offset: offset,
         end_byte_offset: [offset + 1, source.bytesize].min,
         line: line,
@@ -204,15 +215,15 @@ module JSON5
     end
 
     def position_at(source, byte_offset)
-      prefix = source.byteslice(0...byte_offset).force_encoding(Encoding::UTF_8)
-      codepoints = prefix.each_codepoint.to_a
       line = 1
       column = 1
       index = 0
-      while index < codepoints.length
-        codepoint = codepoints[index]
+      while index < byte_offset
+        packed = valid_codepoint_at(source, index)
+        width = packed & 0x07
+        codepoint = packed >> 3
         if codepoint == 0x0d
-          index += 1 if codepoints[index + 1] == 0x0a
+          width += 1 if index + width < byte_offset && source.getbyte(index + width) == 0x0a
           line += 1
           column = 1
         elsif line_terminator?(codepoint)
@@ -221,9 +232,29 @@ module JSON5
         else
           column += 1
         end
-        index += 1
+        index += width
       end
       [line, column]
+    end
+
+    def valid_codepoint_at(source, offset)
+      first = source.getbyte(offset)
+      return (first << 3) | 1 if first < 0x80
+
+      width, codepoint = case first
+                         when 0xc2..0xdf then [2, first & 0x1f]
+                         when 0xe0..0xef then [3, first & 0x0f]
+                         when 0xf0..0xf4 then [4, first & 0x07]
+                         else raise ArgumentError, "invalid UTF-8 before requested position"
+                         end
+      (1...width).each { |delta| codepoint = (codepoint << 6) | (source.getbyte(offset + delta) & 0x3f) }
+      (codepoint << 3) | width
+    end
+
+    def position_for_limit(source, byte_offset)
+      position_at(source, byte_offset)
+    rescue ArgumentError
+      [nil, nil]
     end
   end
 end
