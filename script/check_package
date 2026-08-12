@@ -23,7 +23,11 @@ required_files = %w[
   tool/sources.yml
   tool/unicode/checksums.txt
 ].freeze
-forbidden_patterns = [/(?:^|\/)\.env(?:\.|$)/, /(?:^|\/)(?:tmp|coverage|benchmark\/results\/after)(?:\/|$)/].freeze
+forbidden_patterns = [
+  /(?:^|\/)\.env(?:\.|$)/,
+  /(?:^|\/)(?:tmp|coverage|spec|benchmark|\.git|\.github)(?:\/|$)/,
+  /(?:^|\/)tool\/unicode\/UnicodeData-[^\/]+\.txt\z/
+].freeze
 
 Dir.mktmpdir("json5-package-check-") do |directory|
   gem_path = File.join(directory, "#{specification.name}-#{specification.version}.gem")
