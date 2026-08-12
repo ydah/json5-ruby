@@ -67,6 +67,54 @@ else
 end
 
 source = File.binread(options.fetch(:fixture)).force_encoding(Encoding::UTF_8)
+trivia_signature = lambda do |trivia|
+  [trivia.kind, trivia.start_byte, trivia.end_byte, trivia.raw]
+end
+node_signature = lambda do |node|
+  common = [
+    node.type, node.start_byte, node.end_byte, node.raw,
+    node.leading_trivia.map { |trivia| trivia_signature.call(trivia) },
+    node.trailing_trivia.map { |trivia| trivia_signature.call(trivia) }
+  ]
+  details = case node
+  when JSON5::StringNode
+    [node.code_units.code_units, node.quote, node.escape_spans.map { |span| [span.start_byte, span.end_byte] }]
+  when JSON5::NumberNode
+    [node.classification, node.sign, node.lexeme]
+  when JSON5::IdentifierNameNode
+    [node.decoded_code_units.code_units]
+  when JSON5::LiteralNode
+    [node.value]
+  when JSON5::MemberNode
+    [
+      node_signature.call(node.name), node_signature.call(node.value),
+      node.colon_start_byte, node.colon_end_byte,
+      node.colon_leading_trivia.map { |trivia| trivia_signature.call(trivia) }
+    ]
+  when JSON5::ObjectNode
+    [node.members.map { |member| node_signature.call(member) }]
+  when JSON5::ArrayNode
+    [
+      node.elements.map { |element| node_signature.call(element) },
+      node.element_trailing_trivia.map do |items|
+        items.map { |trivia| trivia_signature.call(trivia) }
+      end
+    ]
+  else
+    abort "unknown document node type: #{node.class}"
+  end
+  [common, details]
+end
+canonical_result = lambda do |value|
+  next value unless options.fetch(:mode) == "document"
+
+  [
+    value.source,
+    node_signature.call(value.root),
+    value.diagnostics.map(&:to_h),
+    value.trailing_trivia.map { |trivia| trivia_signature.call(trivia) }
+  ]
+end
 measure = lambda do
   value = nil
   before = gc_stat.call(:total_allocated_objects)
@@ -87,7 +135,7 @@ measure = lambda do
     reachable = reachable_objects.call(object)
     queue.concat(reachable) if reachable
   end
-  serialized = marshal_dump.call(value)
+  serialized = marshal_dump.call(canonical_result.call(value))
   {
     "allocated_objects" => allocations,
     "retained_result_bytes" => retained,
