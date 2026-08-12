@@ -28,6 +28,13 @@ RSpec.describe "JSON5.parse" do
       expect(error.unexpected).to eq("false")
       expect(error.expected).to eq(["end of input"])
     }
+
+    ["true {", "true [", "{} []"].each do |source|
+      expect { JSON5.parse(source) }.to raise_error(JSON5::ParseError) { |error|
+        expect(error.code).to eq("trailing_tokens")
+        expect(error.expected).to eq(["end of input"])
+      }
+    end
   end
 
   it "translates parser token names into a stable public vocabulary" do

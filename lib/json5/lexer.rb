@@ -32,7 +32,8 @@ module JSON5
     DECIMAL_DIGITS = "0123456789".freeze
     EMPTY_TRIVIA = [].freeze
 
-    attr_reader :input, :last_token, :nesting_depth
+    attr_reader :input, :last_token, :nesting_depth,
+      :last_token_container, :last_token_nesting_depth
 
     def initialize(input, limits: Limits.default, diagnostics: nil, filename: nil, preserve_trivia: false)
       @input = input
@@ -47,6 +48,8 @@ module JSON5
 
     def next_token
       skip_trivia
+      @last_token_container = current_container
+      @last_token_nesting_depth = @nesting_depth
       start = input.mark
       kind, value = scan_token
       finish_token(kind, value, start)

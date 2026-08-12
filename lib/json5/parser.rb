@@ -234,7 +234,7 @@ module JSON5
       internal_expected = error.respond_to?(:expected_tokens) ? contextual_expected(error.expected_tokens) : nil
       internal_unexpected = error.respond_to?(:token_name) ? error.token_name : nil
       trailing_tokens = internal_unexpected != "$eof" && internal_expected&.include?("$eof") &&
-        @lexer&.nesting_depth == 0
+        @lexer&.last_token_nesting_depth == 0
       expected = trailing_tokens ? ["end of input"] : PublicTokenNames.expected(internal_expected)
       unexpected = PublicTokenNames.name(internal_unexpected || "token")
       token = @lexer&.last_token
@@ -255,7 +255,7 @@ module JSON5
 
     def contextual_expected(expected_tokens)
       expected = Array(expected_tokens).dup
-      case @lexer&.current_container
+      case @lexer&.last_token_container
       when "{"
         expected -= ["$eof", "']'"]
       when "["
