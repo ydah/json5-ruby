@@ -11,10 +11,28 @@ module JSON5
         raise TypeError, "source must be a String"
       end
       unless [Encoding::UTF_8, Encoding::US_ASCII].include?(source.encoding)
-        raise EncodingError.new("source must be UTF-8 or US-ASCII", code: "invalid_encoding")
+        raise EncodingError.new(
+          "source must be UTF-8 or US-ASCII",
+          code: "invalid_encoding",
+          byte_offset: 0,
+          end_byte_offset: [source.bytesize, 1].min,
+          line: 1,
+          column: 1,
+          excerpt: excerpt_for(source, 0)
+        )
       end
       unless source.valid_encoding?
-        raise EncodingError.new("source is not valid UTF-8", code: "invalid_encoding")
+        offset = first_invalid_utf8_offset(source)
+        line, column = position_at(source, offset)
+        raise EncodingError.new(
+          "source is not valid UTF-8",
+          code: "invalid_encoding",
+          byte_offset: offset,
+          end_byte_offset: [offset + 1, source.bytesize].min,
+          line: line,
+          column: column,
+          excerpt: excerpt_for(source, offset)
+        )
       end
       if limits.max_input_bytes && source.bytesize > limits.max_input_bytes
         raise LimitError.new(
@@ -157,6 +175,55 @@ module JSON5
       start_byte = [byte_offset - radius, 0].max
       finish_byte = [byte_offset + radius, source.bytesize].min
       source.byteslice(start_byte...finish_byte)&.dup&.force_encoding(Encoding::UTF_8)&.scrub
+    end
+
+    def first_invalid_utf8_offset(source)
+      offset = 0
+      while offset < source.bytesize
+        first = source.getbyte(offset)
+        if first < 0x80
+          offset += 1
+          next
+        end
+
+        width, codepoint, minimum = case first
+                                    when 0xc2..0xdf then [2, first & 0x1f, 0x80]
+                                    when 0xe0..0xef then [3, first & 0x0f, 0x800]
+                                    when 0xf0..0xf4 then [4, first & 0x07, 0x10000]
+                                    else return offset
+                                    end
+        bytes = (1...width).map { |delta| source.getbyte(offset + delta) }
+        return offset unless bytes.all? { |byte| byte && byte.between?(0x80, 0xbf) }
+
+        codepoint = bytes.reduce(codepoint) { |value, byte| (value << 6) | (byte & 0x3f) }
+        return offset if codepoint < minimum || codepoint > 0x10ffff || codepoint.between?(0xd800, 0xdfff)
+
+        offset += width
+      end
+      source.bytesize
+    end
+
+    def position_at(source, byte_offset)
+      prefix = source.byteslice(0...byte_offset).force_encoding(Encoding::UTF_8)
+      codepoints = prefix.each_codepoint.to_a
+      line = 1
+      column = 1
+      index = 0
+      while index < codepoints.length
+        codepoint = codepoints[index]
+        if codepoint == 0x0d
+          index += 1 if codepoints[index + 1] == 0x0a
+          line += 1
+          column = 1
+        elsif line_terminator?(codepoint)
+          line += 1
+          column = 1
+        else
+          column += 1
+        end
+        index += 1
+      end
+      [line, column]
     end
   end
 end
