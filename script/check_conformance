@@ -35,11 +35,34 @@ end
 abort "conformance matrix is empty" if rows.empty?
 
 allowed_statuses = %w[planned implemented covered blocked not-applicable].freeze
+matrix_ids = rows.map { |fields| fields.fetch(1) }
+abort "duplicate conformance matrix IDs" unless matrix_ids.uniq.length == matrix_ids.length
+required_work_plan_rows = [
+  *(1..4).map { |index| format("TEXT-%03d", index) },
+  "VALUE-001",
+  *(1..7).map { |index| format("OBJ-%03d", index) },
+  "ARR-001",
+  "DUP-001",
+  *(1..3).map { |index| format("WS-%03d", index) },
+  *(1..6).map { |index| format("COMMENT-%03d", index) },
+  *(1..10).map { |index| format("IDENT-%03d", index) },
+  *(1..14).map { |index| format("STRING-%03d", index) },
+  *(1..14).map { |index| format("NUMBER-%03d", index) }
+].freeze
+missing_work_plan_rows = required_work_plan_rows - matrix_ids
+abort "work-plan conformance rows are missing: #{missing_work_plan_rows.join(', ')}" unless missing_work_plan_rows.empty?
 rows.each do |fields|
   identifier = fields.fetch(1)
   status = fields.fetch(-2)
   abort "unknown conformance status #{status.inspect} for #{identifier}" unless allowed_statuses.include?(status)
   abort "conformance row #{identifier} is not covered" unless status == "covered"
+  implementations = fields.fetch(6).scan(/`([^`]+)`/).flatten
+  abort "conformance row #{identifier} has no implementation path" if implementations.empty?
+  implementations.each do |relative_path|
+    path = File.expand_path(relative_path, root)
+    abort "conformance implementation escapes the repository" unless path.start_with?("#{root}#{File::SEPARATOR}")
+    abort "conformance implementation is missing: #{relative_path}" unless File.file?(path)
+  end
 end
 
 manifest = safe_yaml.call(manifest_path)
@@ -157,6 +180,8 @@ abort "duplicate conformance fixture IDs: #{duplicates.join(", ")}" unless dupli
 fixtures_by_id = fixtures.to_h { |fixture| [fixture.fetch("id"), fixture] }
 evidence_document = safe_yaml.call(evidence_path)
 abort "unsupported conformance evidence version" unless evidence_document.fetch("evidence_version") == 1
+abort "work-plan conformance row declaration is incomplete" unless
+  evidence_document.fetch("work_plan_5_3_rows") == required_work_plan_rows
 evidence = evidence_document.fetch("examples")
 abort "conformance evidence is empty" unless evidence.is_a?(Array) && !evidence.empty?
 evidence_by_id = evidence.to_h do |entry|
@@ -181,6 +206,10 @@ all_evidence = fixtures_by_id.merge(evidence_by_id)
 matrix_references = {}
 rows.each do |fields|
   row_id = fields.fetch(1)
+  if required_work_plan_rows.include?(row_id)
+    references = fields.fetch(4).scan(/`[^`]+`/) + fields.fetch(5).scan(/`[^`]+`/)
+    abort "work-plan conformance row #{row_id} has no executable evidence" if references.empty?
+  end
   { "positive" => fields.fetch(4), "negative" => fields.fetch(5) }.each do |kind, cell|
     cell.scan(/`([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)`/).flatten.each do |fixture_id|
       abort "fixture #{fixture_id} is referenced more than once in the matrix" if matrix_references.key?(fixture_id)

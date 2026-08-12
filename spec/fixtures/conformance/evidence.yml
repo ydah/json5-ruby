@@ -1,4 +1,66 @@
 evidence_version: 1
+work_plan_5_3_rows:
+  - TEXT-001
+  - TEXT-002
+  - TEXT-003
+  - TEXT-004
+  - VALUE-001
+  - OBJ-001
+  - OBJ-002
+  - OBJ-003
+  - OBJ-004
+  - OBJ-005
+  - OBJ-006
+  - OBJ-007
+  - ARR-001
+  - DUP-001
+  - WS-001
+  - WS-002
+  - WS-003
+  - COMMENT-001
+  - COMMENT-002
+  - COMMENT-003
+  - COMMENT-004
+  - COMMENT-005
+  - COMMENT-006
+  - IDENT-001
+  - IDENT-002
+  - IDENT-003
+  - IDENT-004
+  - IDENT-005
+  - IDENT-006
+  - IDENT-007
+  - IDENT-008
+  - IDENT-009
+  - IDENT-010
+  - STRING-001
+  - STRING-002
+  - STRING-003
+  - STRING-004
+  - STRING-005
+  - STRING-006
+  - STRING-007
+  - STRING-008
+  - STRING-009
+  - STRING-010
+  - STRING-011
+  - STRING-012
+  - STRING-013
+  - STRING-014
+  - NUMBER-001
+  - NUMBER-002
+  - NUMBER-003
+  - NUMBER-004
+  - NUMBER-005
+  - NUMBER-006
+  - NUMBER-007
+  - NUMBER-008
+  - NUMBER-009
+  - NUMBER-010
+  - NUMBER-011
+  - NUMBER-012
+  - NUMBER-013
+  - NUMBER-014
 examples:
   - id: TEXT-EMPTY-001
     kind: negative
@@ -20,6 +82,14 @@ examples:
     kind: positive
     source_file: spec/number_spec.rb
     description: JSON5 number lexing rounds hexadecimal binary64 ties to an even significand
+  - id: NUMBER-BINARY64-BOUNDARY-001
+    kind: positive
+    source_file: spec/number_spec.rb
+    description: JSON5 number lexing matches fixed IEEE 754 boundary oracles
+  - id: IDENT-ESCAPE-BOUNDARY-001
+    kind: negative
+    source_file: spec/lexer_spec.rb
+    description: JSON5::Lexer validates every IdentifierName escape boundary by decoded position
   - id: OBJECT-GRAMMAR-001
     kind: positive
     source_file: spec/parser_spec.rb
@@ -68,3 +138,175 @@ examples:
     kind: positive
     source_file: spec/differential_spec.rb
     description: strict JSON differential behavior matches Ruby JSON for the strict JSON subset
+  - id: VALUE-TOPLEVEL-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance VALUE-TOPLEVEL-001: accepts every top-level JSON5 value production"
+  - id: TEXT-TRIVIA-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance TEXT-TRIVIA-001: accepts trailing whitespace and comments"
+  - id: TEXT-SUFFIX-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance TEXT-SUFFIX-001: rejects punctuation suffix tokens after a value"
+  - id: OBJ-EMPTY-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance OBJ-EMPTY-001: accepts empty objects and arrays"
+  - id: OBJ-SINGLE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance OBJ-SINGLE-001: accepts one object member and one array element"
+  - id: OBJ-MULTIPLE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance OBJ-MULTIPLE-001: accepts multiple object members and array elements"
+  - id: ARR-DOUBLE-COMMA-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance ARR-DOUBLE-COMMA-001: rejects a second array trailing comma"
+  - id: OBJ-NAMES-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance OBJ-NAMES-001: accepts quoted and unquoted member names"
+  - id: WS-ASCII-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance WS-ASCII-001: accepts every ASCII JSON5 whitespace code point"
+  - id: WS-ALL-ZS-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance WS-ALL-ZS-001: accepts every pinned Unicode 3.0 space separator"
+  - id: COMMENT-SIMPLE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance COMMENT-SIMPLE-001: treats a block comment as trivia"
+  - id: COMMENT-SLASH-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance COMMENT-SLASH-001: rejects a slash that does not start a comment"
+  - id: COMMENT-TOKEN-BOUNDARY-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance COMMENT-TOKEN-BOUNDARY-001: rejects comments inside lexical tokens"
+  - id: IDENT-ASCII-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-ASCII-001: accepts ASCII letters, dollar signs, and underscores as starts"
+  - id: IDENT-DIGIT-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-DIGIT-001: accepts digits only as IdentifierName parts"
+  - id: IDENT-COMBINING-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-COMBINING-001: accepts combining marks only as IdentifierName parts"
+  - id: IDENT-ZWNJ-ZWJ-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-ZWNJ-ZWJ-001: accepts ZWNJ and ZWJ only as IdentifierName parts"
+  - id: IDENT-UNICODE-ESCAPE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-UNICODE-ESCAPE-001: accepts four-digit Unicode escapes by position"
+  - id: IDENT-ESCAPE-LENGTH-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-ESCAPE-LENGTH-001: rejects malformed IdentifierName Unicode escapes"
+  - id: IDENT-QUOTED-KEY-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-QUOTED-KEY-001: accepts arbitrary strings as quoted member names"
+  - id: STRING-MISMATCH-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-MISMATCH-001: rejects mismatched string delimiters"
+  - id: STRING-NAMED-ESCAPES-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-NAMED-ESCAPES-001: decodes every named escape"
+  - id: STRING-NULL-DIGIT-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-NULL-DIGIT-001: rejects a null escape followed by a decimal digit"
+  - id: STRING-HEX-ESCAPE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-HEX-ESCAPE-001: decodes an exact two-digit hexadecimal escape"
+  - id: STRING-UNICODE-ESCAPE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-UNICODE-ESCAPE-001: decodes an exact four-digit Unicode escape"
+  - id: STRING-NONESCAPE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-NONESCAPE-001: accepts non-escape characters and escaped slash"
+  - id: STRING-DECIMAL-ESCAPE-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-DECIMAL-ESCAPE-001: rejects every decimal escape from one through nine"
+  - id: STRING-CONTINUATION-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-CONTINUATION-001: accepts all five line-continuation sequences"
+  - id: STRING-RAW-LINE-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-RAW-LINE-001: rejects unescaped LF and CR in strings"
+  - id: STRING-SURROGATE-PAIR-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-SURROGATE-PAIR-001: combines a valid UTF-16 surrogate pair"
+  - id: STRING-CONTROL-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-CONTROL-001: preserves unescaped NUL and non-line control characters"
+  - id: STRING-UNTERMINATED-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-UNTERMINATED-001: rejects unterminated quotes and terminal backslashes"
+  - id: NUMBER-INTEGER-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-INTEGER-001: accepts zero and non-zero decimal integers"
+  - id: NUMBER-EXPONENT-CASE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-EXPONENT-CASE-001: accepts every exponent case and sign form"
+  - id: NUMBER-MALFORMED-HEX-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-MALFORMED-HEX-001: rejects hexadecimal prefixes without digits"
+  - id: NUMBER-FINITE-SIGNS-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-FINITE-SIGNS-001: accepts explicit signs on every finite number shape"
+  - id: NUMBER-SPECIAL-CASE-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-SPECIAL-CASE-001: rejects case-mismatched Infinity and NaN spellings"
+  - id: NUMBER-TOKEN-BOUNDARY-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-TOKEN-BOUNDARY-001: rejects invalid numeric and special-number suffixes"
+  - id: NUMBER-SIGN-TRIVIA-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-SIGN-TRIVIA-001: rejects whitespace and comments between sign and body"
+  - id: IDENT-KEYWORD-SUFFIX-COMPLETE-001
+    kind: negative
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance IDENT-KEYWORD-SUFFIX-COMPLETE-001: treats truex and Infinityx as identifiers"
+  - id: STRING-QUOTE-PAIR-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance STRING-QUOTE-PAIR-001: accepts both string quote delimiters"
+  - id: NUMBER-DECIMAL-SHAPES-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-DECIMAL-SHAPES-001: accepts every required decimal point shape"
+  - id: NUMBER-SPECIAL-SIGNS-COMPLETE-001
+    kind: positive
+    source_file: spec/work_plan_conformance_spec.rb
+    description: "JSON5 work-plan conformance NUMBER-SPECIAL-SIGNS-COMPLETE-001: accepts every Infinity and NaN sign form"
