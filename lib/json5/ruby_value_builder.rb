@@ -113,8 +113,9 @@ module JSON5
     private
 
     def convert_float(value)
-      return value.to_native unless value.kind == :hex
-      value.to_native.to_f
+      result = value.to_native.to_f
+      return -0.0 if value.raw.start_with?("-") && result.zero?
+      result
     end
 
     def enforce_entry_limit(count)

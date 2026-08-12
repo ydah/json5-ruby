@@ -30,6 +30,10 @@ module JSON5
     end
 
     def self.parse_document(source, **options)
+      unknown_options = options.keys - DEFAULT_OPTIONS.keys
+      unless unknown_options.empty?
+        raise ArgumentError, "unknown options: #{unknown_options.map(&:to_s).sort.join(', ')}"
+      end
       merged = DEFAULT_OPTIONS.merge(options)
       unless source.is_a?(String)
         raise TypeError, "source must be a String"
@@ -73,6 +77,10 @@ module JSON5
     end
 
     def initialize(source, **options)
+      unknown_options = options.keys - DEFAULT_OPTIONS.keys
+      unless unknown_options.empty?
+        raise ArgumentError, "unknown options: #{unknown_options.map(&:to_s).sort.join(', ')}"
+      end
       @options = DEFAULT_OPTIONS.merge(options)
       validate_options
       @input = Input.new(source, limits: @options.fetch(:limits))

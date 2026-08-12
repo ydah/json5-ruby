@@ -22,9 +22,11 @@ RSpec.describe "JSON5 safety boundaries" do
   it "preserves negative zero and special number semantics" do
     native = JSON5.parse("-0")
     float = JSON5.parse("-0", number_mode: :float)
+    hex_float = JSON5.parse("-0x0", number_mode: :float)
     bits = ->(value) { [value].pack("G").unpack1("Q>") }
     expect(bits.call(native)).to eq(0x8000000000000000)
     expect(bits.call(float)).to eq(0x8000000000000000)
+    expect(bits.call(hex_float)).to eq(0x8000000000000000)
     expect(JSON5.parse("Infinity")).to eq(Float::INFINITY)
     expect(JSON5.parse("-Infinity")).to eq(-Float::INFINITY)
     expect(JSON5.parse("NaN")).to be_nan

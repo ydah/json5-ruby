@@ -25,4 +25,8 @@ RSpec.describe "JSON5 public API" do
     limits = JSON5::Limits.new(max_input_bytes: 3)
     expect { JSON5.parse("1234", limits: limits) }.to raise_error(JSON5::LimitError)
   end
+
+  it "rejects unknown options rather than silently ignoring them" do
+    expect { JSON5.parse("null", typo: true) }.to raise_error(ArgumentError)
+  end
 end
