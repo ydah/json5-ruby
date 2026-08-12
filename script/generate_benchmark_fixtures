@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+root = File.expand_path("..", __dir__)
+output = ENV.fetch("JSON5_BENCHMARK_FIXTURE_OUTPUT", File.join(root, "benchmark/fixtures"))
+FileUtils.mkdir_p(output)
+
+fixtures = {
+  "json-compact-1m.json" => "[" + ("0," * 524_286) + "0 ]",
+  "pretty-comments.json5" => "[\n" + Array.new(4_000) { |index| "  /* item #{index} */ #{index},\n" }.join + "]",
+  "identifier-heavy.json5" => "{" + Array.new(4_000) { |index| "identifier_#{index}:#{index}" }.join(",") + "}",
+  "unicode-identifier-heavy.json5" => "{" + Array.new(2_000) { |index| "café_#{index}:#{index}" }.join(",") + "}",
+  "string-escape-heavy.json5" => "[" + Array.new(3_000) { |index| %Q{"row\\n\\x41\\u0042#{index}"} }.join(",") + "]",
+  "decimal-heavy.json5" => "[" + Array.new(8_000) { |index| "#{index}.#{index % 10}e-2" }.join(",") + "]",
+  "hexadecimal-heavy.json5" => "[" + Array.new(8_000) { |index| "0x#{(index + 1).to_s(16)}" }.join(",") + "]",
+  "deeply-nested.json5" => ("[" * 256) + "0" + ("]" * 256),
+  "large-array.json5" => "[" + Array.new(20_000, "0").join(",") + "]",
+  "duplicate-key-heavy.json5" => "{" + Array.new(5_000) { |index| "duplicate:#{index}" }.join(",") + "}",
+  "invalid-beginning.json5" => "@" + ("a" * 16_384),
+  "invalid-middle.json5" => "[" + Array.new(4_000, "0").join(",") + ",,0]",
+  "invalid-end.json5" => "[" + Array.new(8_000, "0").join(",")
+}
+
+[1, 2, 4].each do |scale|
+  size = 4_096 * scale
+  fixtures["linearity-whitespace-#{scale}.json5"] = (" " * size) + "0"
+  fixtures["linearity-comment-#{scale}.json5"] = "/*" + ("a" * size) + "*/0"
+  fixtures["linearity-string-escape-#{scale}.json5"] = '"' + ("\\x41" * (size / 4)) + '"'
+  fixtures["linearity-identifier-#{scale}.json5"] = "{" + ("a" * size) + ":0}"
+  fixtures["linearity-decimal-#{scale}.json5"] = "[" + ("1," * (size / 2)) + "1]"
+  fixtures["linearity-malformed-#{scale}.json5"] = ("1" * size) + "x"
+end
+
+fixtures.each do |name, source|
+  File.binwrite(File.join(output, name), source)
+end

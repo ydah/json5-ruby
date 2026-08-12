@@ -1,0 +1,97 @@
+fixture_version: 1
+cases:
+  - id: tiny-object
+    file: sample.json5
+    modes: [value, lexer, document]
+    iterations: 25
+    warmup: 5
+    batch: 20
+  - id: json-compact-1m
+    file: json-compact-1m.json
+    modes: [value, lexer, stdlib_json]
+    iterations: 5
+    warmup: 2
+  - id: pretty-comments
+    file: pretty-comments.json5
+    modes: [value, document]
+    iterations: 7
+    warmup: 2
+  - id: identifier-heavy
+    file: identifier-heavy.json5
+    modes: [value, lexer]
+    iterations: 7
+    warmup: 2
+  - id: unicode-identifier-heavy
+    file: unicode-identifier-heavy.json5
+    modes: [value]
+    iterations: 7
+    warmup: 2
+  - id: string-escape-heavy
+    file: string-escape-heavy.json5
+    modes: [value, document]
+    iterations: 7
+    warmup: 2
+  - id: decimal-heavy
+    file: decimal-heavy.json5
+    modes: [value]
+    iterations: 7
+    warmup: 2
+  - id: hexadecimal-heavy
+    file: hexadecimal-heavy.json5
+    modes: [value]
+    iterations: 7
+    warmup: 2
+  - id: deeply-nested
+    file: deeply-nested.json5
+    modes: [value, document]
+    iterations: 9
+    warmup: 2
+  - id: large-array
+    file: large-array.json5
+    modes: [value, document]
+    iterations: 7
+    warmup: 2
+  - id: duplicate-key-heavy
+    file: duplicate-key-heavy.json5
+    modes: [value, document]
+    iterations: 7
+    warmup: 2
+  - id: invalid-beginning
+    file: invalid-beginning.json5
+    modes: [error]
+    iterations: 15
+    warmup: 3
+    batch: 100
+  - id: invalid-middle
+    file: invalid-middle.json5
+    modes: [error]
+    iterations: 9
+    warmup: 2
+  - id: invalid-end
+    file: invalid-end.json5
+    modes: [error]
+    iterations: 9
+    warmup: 2
+linearity:
+  max_growth_4x: 8.0
+  iterations: 7
+  warmup: 2
+  cases:
+    - id: whitespace
+      mode: value
+      files: [linearity-whitespace-1.json5, linearity-whitespace-2.json5, linearity-whitespace-4.json5]
+    - id: comment
+      mode: value
+      files: [linearity-comment-1.json5, linearity-comment-2.json5, linearity-comment-4.json5]
+    - id: string-escape
+      mode: value
+      files: [linearity-string-escape-1.json5, linearity-string-escape-2.json5, linearity-string-escape-4.json5]
+    - id: identifier
+      mode: value
+      files: [linearity-identifier-1.json5, linearity-identifier-2.json5, linearity-identifier-4.json5]
+    - id: decimal
+      mode: value
+      files: [linearity-decimal-1.json5, linearity-decimal-2.json5, linearity-decimal-4.json5]
+    - id: malformed-suffix
+      mode: error
+      files: [linearity-malformed-1.json5, linearity-malformed-2.json5, linearity-malformed-4.json5]

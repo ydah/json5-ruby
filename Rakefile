@@ -46,6 +46,11 @@ task :package do
 end
 
 namespace :benchmark do
+  desc "Verify deterministic benchmark fixtures"
+  task :fixtures do
+    ruby "script/check_benchmark_fixtures"
+  end
+
   desc "Compare same-environment benchmark results with an explicit regression threshold"
   task :check, [:before, :after, :max_regression, :max_allocation_regression] do |_task, arguments|
     before = arguments[:before]
@@ -72,22 +77,13 @@ namespace :release do
 
   desc "Require passing stable-runner benchmark evidence for the exact release commit"
   task :benchmark do
-    root = File.expand_path(__dir__)
     evidence_path = ENV["JSON5_BENCHMARK_EVIDENCE"]
-    abort "set JSON5_BENCHMARK_EVIDENCE to the benchmark gate comparison JSON" unless evidence_path
-    report = JSON.parse(File.read(evidence_path))
-    revision, status = Open3.capture2("git", "-C", root, "rev-parse", "HEAD")
-    abort "cannot resolve release revision" unless status.success?
-    abort "benchmark gate did not pass" unless report.fetch("status") == "pass"
-    abort "benchmark evidence is for a different revision" unless
-      report.dig("source_revisions", "after") == revision.strip
-    abort "benchmark evidence contains violations" unless report.fetch("violations").empty?
-  rescue JSON::ParserError, KeyError, Errno::ENOENT => error
-    abort "invalid benchmark evidence: #{error.message}"
+    abort "set JSON5_BENCHMARK_EVIDENCE to the benchmark gate evidence JSON" unless evidence_path
+    ruby "script/check_benchmark_evidence", evidence_path
   end
 
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
-  task check: %w[release:clean generated conformance fuzz security package]
+  task check: %w[release:clean generated conformance fuzz security package benchmark:fixtures]
 end
 
 release_prerequisites = Rake::Task[:release].prerequisites

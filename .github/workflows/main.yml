@@ -135,10 +135,12 @@ jobs:
           bundler-cache: true
       - name: Exercise the comparison gate
         run: bundle exec rake "benchmark:check[benchmark/results/baseline.json,benchmark/results/baseline.json,0]"
+      - name: Verify deterministic benchmark fixtures
+        run: bundle exec rake benchmark:fixtures
       - name: Measure current parser
         run: ruby benchmark/run.rb --iterations=25 --warmup=5 --output=benchmark-ci.json
       - name: Print benchmark summary
-        run: ruby -rjson -e 'result = JSON.parse(File.read("benchmark-ci.json")); puts JSON.pretty_generate(result.slice("ruby", "fixture_sha256", "bytes", "iterations", "median_seconds", "p95_seconds", "median_allocated_objects"))'
+        run: ruby -rjson -e 'result = JSON.parse(File.read("benchmark-ci.json")); puts JSON.pretty_generate(result.slice("ruby", "mode", "fixture_sha256", "bytes", "batch", "iterations", "median_seconds", "p95_seconds", "median_allocated_objects", "allocated_objects_per_kib", "retained_result_bytes", "megabytes_per_second", "nanoseconds_per_byte", "documents_per_second"))'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: benchmark-ruby-4.0

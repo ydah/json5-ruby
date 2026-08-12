@@ -7,8 +7,8 @@ require "optparse"
 class ComparisonError < StandardError; end
 
 COMPARABLE_METADATA = %w[
-  fixture fixture_sha256 bytes ruby engine platform host_os host_cpu cpu_model hostname
-  compiler yjit environment iterations warmup checksum
+  fixture mode fixture_sha256 bytes ruby engine platform host_os host_cpu cpu_model hostname
+  compiler yjit environment iterations warmup batch processed_bytes_per_sample checksum
 ].freeze
 PERCENT_EPSILON = 1e-9
 
@@ -30,7 +30,7 @@ def load_result(path, label)
   result = JSON.parse(File.read(path))
   raise ComparisonError, "#{label} result must be a JSON object" unless result.is_a?(Hash)
 
-  %w[ruby engine source_revision platform host_os host_cpu cpu_model hostname compiler fixture fixture_sha256].each do |field|
+  %w[ruby engine source_revision platform host_os host_cpu cpu_model hostname compiler fixture mode fixture_sha256].each do |field|
     value = result[field]
     raise ComparisonError, "#{label}.#{field} must be a non-empty string" unless value.is_a?(String) && !value.empty?
   end
@@ -49,6 +49,12 @@ def load_result(path, label)
   unless result["warmup"].is_a?(Integer) && result.fetch("warmup") >= 0
     raise ComparisonError, "#{label}.warmup must be a non-negative integer"
   end
+  unless result["batch"].is_a?(Integer) && result.fetch("batch").positive?
+    raise ComparisonError, "#{label}.batch must be a positive integer"
+  end
+  unless result["processed_bytes_per_sample"] == result.fetch("bytes") * result.fetch("batch")
+    raise ComparisonError, "#{label}.processed_bytes_per_sample does not match bytes and batch"
+  end
   unless result["yjit"] == true || result["yjit"] == false
     raise ComparisonError, "#{label}.yjit must be true or false"
   end
@@ -66,6 +72,11 @@ def load_result(path, label)
   finite_number!(result["median_seconds"], "#{label}.median_seconds", strictly_positive: true)
   finite_number!(result["p95_seconds"], "#{label}.p95_seconds", strictly_positive: true)
   finite_number!(result["median_allocated_objects"], "#{label}.median_allocated_objects", minimum: 0)
+  finite_number!(result["allocated_objects_per_kib"], "#{label}.allocated_objects_per_kib", minimum: 0)
+  finite_number!(result["retained_result_bytes"], "#{label}.retained_result_bytes", minimum: 0)
+  finite_number!(result["megabytes_per_second"], "#{label}.megabytes_per_second", strictly_positive: true)
+  finite_number!(result["nanoseconds_per_byte"], "#{label}.nanoseconds_per_byte", strictly_positive: true)
+  finite_number!(result["documents_per_second"], "#{label}.documents_per_second", strictly_positive: true)
 
   samples = result["samples_seconds"]
   unless samples.is_a?(Array) && samples.length == result.fetch("iterations")

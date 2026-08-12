@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "digest"
 require "open3"
 require "rbconfig"
 require "tmpdir"
@@ -25,8 +26,11 @@ RSpec.describe "benchmark result comparison" do
         "json5_benchmark_profile" => "test"
       },
       "fixture" => "sample.json5",
+      "mode" => "value",
       "fixture_sha256" => "b" * 64,
       "bytes" => 72,
+      "batch" => 1,
+      "processed_bytes_per_sample" => 72,
       "iterations" => 3,
       "warmup" => 1,
       "samples_seconds" => [seconds, seconds, seconds],
@@ -34,6 +38,11 @@ RSpec.describe "benchmark result comparison" do
       "p95_seconds" => seconds,
       "allocated_objects" => [allocations, allocations, allocations],
       "median_allocated_objects" => allocations,
+      "allocated_objects_per_kib" => allocations / (72 / 1024.0),
+      "retained_result_bytes" => 40,
+      "megabytes_per_second" => seconds.zero? ? 0 : 72 / 1_000_000.0 / seconds,
+      "nanoseconds_per_byte" => seconds * 1_000_000_000.0 / 72,
+      "documents_per_second" => seconds.zero? ? 0 : 1.0 / seconds,
       "checksum" => checksum
     }
   end
@@ -106,5 +115,11 @@ RSpec.describe "benchmark result comparison" do
     revision = File.read(File.expand_path("../benchmark/baseline.commit", __dir__)).strip
 
     expect(baseline.fetch("source_revision")).to eq(revision)
+    expect(system("git", "-C", File.expand_path("..", __dir__), "cat-file", "-e", "#{revision}^{commit}")).to be(true)
+    source, status = Open3.capture2(
+      "git", "-C", File.expand_path("..", __dir__), "show", "#{revision}:benchmark/fixtures/sample.json5"
+    )
+    expect(status).to be_success
+    expect(Digest::SHA256.hexdigest(source)).to eq(baseline.fetch("fixture_sha256"))
   end
 end

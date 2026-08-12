@@ -172,6 +172,30 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(errors.map(&:byte_offset)).to eq((1..16).map { |index| index + 7 })
   end
 
+  it "keeps representative allocation growth linear" do
+    profiles = {
+      punctuation: ->(size) { "[" + Array.new(size, "0").join(",") + "]" },
+      ascii_strings: ->(size) { "[" + Array.new(size, '"ascii"').join(",") + "]" },
+      escaped_strings: ->(size) { "[" + Array.new(size, '"\\n\\x41\\u0042"').join(",") + "]" },
+      document: ->(size) { "[" + Array.new(size, "0").join(",") + "]" }
+    }
+
+    profiles.each do |name, source_for|
+      allocations = [64, 128].map do |size|
+        source = source_for.call(size)
+        before = GC.stat(:total_allocated_objects)
+        if name == :document
+          JSON5.parse_document(source, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
+        else
+          JSON5.parse(source, diagnostics: :ignore, limits: JSON5::Limits.unbounded)
+        end
+        GC.stat(:total_allocated_objects) - before
+      end
+      expect(allocations.last).to be < allocations.first * 3,
+        "#{name} allocations grew superlinearly: #{allocations.inspect}"
+    end
+  end
+
   it "does not intern object keys as symbols" do
     name = "key_#{Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)}"
     value = JSON5.parse("{#{name}: 1}")

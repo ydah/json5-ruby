@@ -3,10 +3,6 @@ name: Benchmark Gate
 on:
   workflow_dispatch:
     inputs:
-      base_sha:
-        description: Full trusted base commit SHA
-        required: true
-        type: string
       candidate_sha:
         description: Full reviewed candidate commit SHA
         required: true
@@ -23,16 +19,14 @@ jobs:
   compare:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: [self-hosted, ephemeral, json5-benchmark]
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       JSON5_BENCHMARK_PROFILE: stable-ephemeral-self-hosted
-      BASE_SHA: ${{ inputs.base_sha }}
       CANDIDATE_SHA: ${{ inputs.candidate_sha }}
     steps:
       - name: Validate immutable revisions
         shell: bash
         run: |
-          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
       - name: Check out trusted harness
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -40,10 +34,17 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
           persist-credentials: false
+      - name: Resolve the fixed trusted baseline
+        id: baseline
+        shell: bash
+        run: |
+          BASE_SHA="$(tr -d '\r\n' < harness/benchmark/baseline.commit)"
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
       - name: Check out base implementation
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ env.BASE_SHA }}
+          ref: ${{ steps.baseline.outputs.sha }}
           path: base
           persist-credentials: false
       - name: Check out reviewed candidate
@@ -58,33 +59,19 @@ jobs:
       - name: Verify checked out revisions
         shell: bash
         run: |
-          [[ "$(git -C base rev-parse HEAD)" == "$BASE_SHA" ]]
+          [[ "$(git -C base rev-parse HEAD)" == "${{ steps.baseline.outputs.sha }}" ]]
           [[ "$(git -C candidate rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
-      - name: Measure base with trusted harness
+      - name: Enforce the complete trusted benchmark suite
         run: >-
-          ruby harness/benchmark/run.rb
-          --library-path=base/lib
-          --fixture=harness/benchmark/fixtures/sample.json5
-          --source-revision=${{ env.BASE_SHA }}
-          --iterations=25 --warmup=5
-          --output=${{ runner.temp }}/benchmark-before.json
-      - name: Measure candidate with trusted harness
-        run: >-
-          ruby harness/benchmark/run.rb
-          --library-path=candidate/lib
-          --fixture=harness/benchmark/fixtures/sample.json5
-          --source-revision=${{ env.CANDIDATE_SHA }}
-          --iterations=25 --warmup=5
-          --output=${{ runner.temp }}/benchmark-after.json
-      - name: Enforce thresholds with trusted comparator
-        run: >-
-          ruby harness/benchmark/compare.rb
-          --max-regression=5
-          --max-allocation-regression=5
-          ${{ runner.temp }}/benchmark-before.json
-          ${{ runner.temp }}/benchmark-after.json
+          ruby harness/benchmark/gate.rb
+          --base=base
+          --candidate=candidate
+          --base-revision=${{ steps.baseline.outputs.sha }}
+          --candidate-revision=${{ env.CANDIDATE_SHA }}
+          --output=${{ runner.temp }}/benchmark-gate
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: benchmark-regression-results
-          path: ${{ runner.temp }}/benchmark-*.json
+          path: ${{ runner.temp }}/benchmark-gate/*.json
           if-no-files-found: error

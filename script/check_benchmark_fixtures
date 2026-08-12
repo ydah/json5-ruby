@@ -1,0 +1,36 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "tmpdir"
+require "rbconfig"
+require "yaml"
+
+root = File.expand_path("..", __dir__)
+expected_root = File.join(root, "benchmark/fixtures")
+generator = File.join(root, "script/generate_benchmark_fixtures")
+manifest = YAML.safe_load(
+  File.binread(File.join(root, "benchmark/fixtures.yml")),
+  permitted_classes: [], permitted_symbols: [], aliases: false
+)
+manifest_files = manifest.fetch("cases").map { |entry| entry.fetch("file") } +
+  manifest.fetch("linearity").fetch("cases").flat_map { |entry| entry.fetch("files") }
+abort "benchmark manifest contains duplicate files" unless manifest_files.uniq.length == manifest_files.length
+
+Dir.mktmpdir("json5-benchmark-fixtures-") do |directory|
+  environment = { "JSON5_BENCHMARK_FIXTURE_OUTPUT" => directory }
+  abort "benchmark fixture generation failed" unless system(environment, RbConfig.ruby, generator)
+  generated = Dir[File.join(directory, "*")].to_h { |path| [File.basename(path), File.binread(path)] }
+  expected_generated_names = manifest_files - ["sample.json5"]
+  abort "benchmark generator coverage does not match the manifest" unless generated.keys.sort == expected_generated_names.sort
+  expected = generated.keys.to_h do |name|
+    path = File.join(expected_root, name)
+    abort "benchmark fixture is missing: #{name}" unless File.file?(path)
+    [name, File.binread(path)]
+  end
+  stale = generated.keys.reject { |name| generated.fetch(name) == expected.fetch(name) }
+  abort "benchmark fixtures are stale: #{stale.join(', ')}" unless stale.empty?
+  unexpected = Dir[File.join(expected_root, "*")].map { |path| File.basename(path) } - manifest_files
+  abort "unexpected benchmark fixtures: #{unexpected.join(', ')}" unless unexpected.empty?
+end
+
+puts "benchmark fixtures: current"

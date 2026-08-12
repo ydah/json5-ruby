@@ -25,4 +25,54 @@ RSpec.describe "benchmark runner trust boundary" do
       expect(File.exist?(marker)).to be(false)
     end
   end
+
+  it "binds timing and allocation primitives before loading candidate code" do
+    Dir.mktmpdir("json5-benchmark-run-adversarial") do |directory|
+      library = File.join(directory, "lib")
+      fixture = File.join(directory, "fixture.json5")
+      FileUtils.mkdir_p(library)
+      File.write(fixture, "null")
+      File.write(File.join(library, "json5.rb"), <<~RUBY)
+        module JSON5
+          class Limits
+            def self.unbounded = new
+          end
+          def self.parse(*)
+            2_000.times { Object.new }
+            sleep 0.002
+            nil
+          end
+        end
+        def Process.clock_gettime(*) = 0.0
+        def GC.stat(*) = 0
+      RUBY
+      system("git", "init", "-q", directory) or raise "git init failed"
+      system("git", "-C", directory, "add", "lib/json5.rb", "fixture.json5") or raise "git add failed"
+      identity = {
+        "GIT_AUTHOR_NAME" => "Benchmark Test",
+        "GIT_AUTHOR_EMAIL" => "benchmark@example.invalid",
+        "GIT_COMMITTER_NAME" => "Benchmark Test",
+        "GIT_COMMITTER_EMAIL" => "benchmark@example.invalid"
+      }
+      system(identity, "git", "-C", directory, "commit", "-q", "-m", "fixture") or raise "git commit failed"
+      revision, = Open3.capture2("git", "-C", directory, "rev-parse", "HEAD")
+      output = File.join(directory, "result.json")
+
+      _stdout, stderr, status = Open3.capture3(
+        RbConfig.ruby,
+        File.expand_path("../benchmark/run.rb", __dir__),
+        "--library-path=#{library}",
+        "--fixture=#{fixture}",
+        "--source-revision=#{revision.strip}",
+        "--iterations=3",
+        "--warmup=0",
+        "--output=#{output}"
+      )
+
+      expect(status).to be_success, stderr
+      result = JSON.parse(File.read(output))
+      expect(result.fetch("median_seconds")).to be >= 0.002
+      expect(result.fetch("median_allocated_objects")).to be >= 2_000
+    end
+  end
 end
