@@ -42,4 +42,21 @@ task :package do
   ruby "script/check_package"
 end
 
+namespace :benchmark do
+  desc "Compare same-environment benchmark results with an explicit regression threshold"
+  task :check, [:before, :after, :max_regression] do |_task, arguments|
+    before = arguments[:before]
+    after = arguments[:after]
+    max_regression = arguments[:max_regression]
+    abort 'usage: rake "benchmark:check[BEFORE.json,AFTER.json,MAX_PERCENT]"' unless before && after && max_regression
+
+    ruby "benchmark/compare.rb", "--max-regression=#{max_regression}", before, after
+  end
+end
+
+namespace :release do
+  desc "Run every deterministic release gate except the environment-specific benchmark comparison"
+  task check: %w[generated conformance fuzz security package]
+end
+
 task default: :spec

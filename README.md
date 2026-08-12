@@ -69,16 +69,42 @@ warnings.first.code
 ```sh
 bundle install
 bundle exec rake
-ruby script/generate_parser
-ruby script/check_generated
-gem build json5.gemspec
+bundle exec rake generated
+bundle exec rake conformance
+bundle exec rake fuzz
+bundle exec rake security
+bundle exec rake package
 ```
 
+`bundle exec rake release:check` runs all deterministic release gates above. The
+generated and conformance tasks are read-only: intentional updates use
+`bundle exec rake generated:update` and `bundle exec rake conformance:update`,
+followed by the corresponding read-only check. The package gate verifies that
+runtime dependencies are empty, inspects gem contents, installs into a clean
+temporary gem home, and smoke-tests the installed artifact.
+
+Performance thresholds are evaluated only between results captured on the same
+fixture, Ruby runtime, and machine. Capture before/after files with
+`benchmark/run.rb`, then run an explicit threshold gate:
+
+```sh
+ruby benchmark/run.rb --iterations=25 --warmup=5 --output=before.json
+# apply the candidate change, using the same host and Ruby
+ruby benchmark/run.rb --iterations=25 --warmup=5 --output=after.json
+bundle exec rake "benchmark:check[before.json,after.json,5]"
+```
+
+The final argument is the maximum allowed median-runtime regression percentage.
+The comparison rejects incompatible or invalid result metadata and exits
+nonzero when the threshold is exceeded. GitHub-hosted CI uploads a benchmark
+artifact as report-only because those runners do not provide a stable
+performance environment.
+
 The generated parser, Automaton IR, verification report, metrics, grammar,
-source manifest, fixed Unicode 3.0.0 input, and conformance matrix are checked in. Runtime dependencies
-are intentionally empty. See `docs/conformance-matrix.md` for the coverage
-map and the design/work-plan documents under `.idea/` for the implementation
-boundary and release checklist.
+source manifest, fixed Unicode 3.0.0 input, and conformance matrix are checked
+in. See `docs/conformance-matrix.md` for the coverage map and the
+design/work-plan documents under `.idea/` for the implementation boundary and
+release checklist.
 
 Security issues should be reported privately as described in [SECURITY.md](SECURITY.md).
 Conformance scope and known limitations are recorded in

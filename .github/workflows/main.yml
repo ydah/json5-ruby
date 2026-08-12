@@ -4,39 +4,134 @@ on:
   push:
     branches:
       - main
-
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
-    name: Ruby ${{ matrix.ruby }}
+    name: Tests / Ruby ${{ matrix.ruby }}
+    timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         ruby:
           - '3.2'
           - '3.3'
           - '3.4'
           - '4.0'
-
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Run the default task
+      - name: Run default tests
         run: bundle exec rake
-      - name: Verify generated artifacts
-        run: bundle exec rake generated
       - name: Verify runtime dependency policy
         run: ruby -e 'spec = Gem::Specification.load("json5.gemspec"); abort "runtime dependency found" unless spec.runtime_dependencies.empty?'
       - name: Verify clean runtime loading
         run: >-
           ruby --disable-gems -Ilib -e 'require "json5"; abort unless JSON5.parse("{a: 1}")["a"] == 1'
+
+  generated:
+    runs-on: ubuntu-latest
+    name: Generated artifacts
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - run: bundle exec rake generated
+
+  conformance:
+    runs-on: ubuntu-latest
+    name: Conformance evidence
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - run: bundle exec rake conformance
+
+  fuzz:
+    runs-on: ubuntu-latest
+    name: Deterministic fuzzing
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - run: bundle exec rake fuzz
+
+  security:
+    runs-on: ubuntu-latest
+    name: Security and adversarial checks
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - run: bundle exec rake security
+
+  package:
+    runs-on: ubuntu-latest
+    name: Package and clean install
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - run: bundle exec rake package
+
+  benchmark:
+    runs-on: ubuntu-latest
+    name: Benchmark report only
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Exercise the comparison gate
+        run: bundle exec rake "benchmark:check[benchmark/results/baseline.json,benchmark/results/baseline.json,0]"
+      - name: Measure current parser
+        run: ruby benchmark/run.rb --iterations=25 --warmup=5 --output=benchmark-ci.json
+      - name: Print benchmark summary
+        run: ruby -rjson -e 'result = JSON.parse(File.read("benchmark-ci.json")); puts JSON.pretty_generate(result.slice("ruby", "fixture_sha256", "bytes", "iterations", "median_seconds", "p95_seconds", "median_allocated_objects"))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-ruby-4.0
+          path: benchmark-ci.json
+          if-no-files-found: error
