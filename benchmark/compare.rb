@@ -6,7 +6,11 @@ require "optparse"
 
 class ComparisonError < StandardError; end
 
-COMPARABLE_METADATA = %w[fixture fixture_sha256 bytes ruby engine iterations].freeze
+COMPARABLE_METADATA = %w[
+  fixture fixture_sha256 bytes ruby engine platform host_os host_cpu cpu_model hostname
+  compiler yjit environment iterations warmup checksum
+].freeze
+PERCENT_EPSILON = 1e-9
 
 def finite_number!(value, field, minimum: nil, strictly_positive: false)
   unless value.is_a?(Numeric) && value.finite?
@@ -26,7 +30,7 @@ def load_result(path, label)
   result = JSON.parse(File.read(path))
   raise ComparisonError, "#{label} result must be a JSON object" unless result.is_a?(Hash)
 
-  %w[ruby engine fixture fixture_sha256].each do |field|
+  %w[ruby engine platform host_os host_cpu cpu_model hostname compiler fixture fixture_sha256].each do |field|
     value = result[field]
     raise ComparisonError, "#{label}.#{field} must be a non-empty string" unless value.is_a?(String) && !value.empty?
   end
@@ -38,6 +42,22 @@ def load_result(path, label)
   end
   unless result["iterations"].is_a?(Integer) && result.fetch("iterations").positive?
     raise ComparisonError, "#{label}.iterations must be a positive integer"
+  end
+  unless result["warmup"].is_a?(Integer) && result.fetch("warmup") >= 0
+    raise ComparisonError, "#{label}.warmup must be a non-negative integer"
+  end
+  unless result["yjit"] == true || result["yjit"] == false
+    raise ComparisonError, "#{label}.yjit must be true or false"
+  end
+  environment = result["environment"]
+  unless environment.is_a?(Hash) && environment.keys.sort == %w[benchmark_profile malloc_conf rubyopt]
+    raise ComparisonError, "#{label}.environment has missing or unknown fields"
+  end
+  unless environment.values.all? { |value| value.is_a?(String) }
+    raise ComparisonError, "#{label}.environment values must be strings"
+  end
+  unless result["checksum"].is_a?(String) && result.fetch("checksum").match?(/\A[0-9a-f]{64}\z/)
+    raise ComparisonError, "#{label}.checksum must be a lowercase SHA-256 digest"
   end
 
   finite_number!(result["median_seconds"], "#{label}.median_seconds", strictly_positive: true)
@@ -138,7 +158,7 @@ begin
 
   violations = []
   max_regression = options[:max_regression]
-  if max_regression && runtime_regression > max_regression
+  if max_regression && runtime_regression - max_regression > PERCENT_EPSILON
     violations << format("runtime regression %.3f%% exceeds %.3f%%", runtime_regression, max_regression)
   end
 
@@ -146,7 +166,7 @@ begin
   if max_allocation_regression
     if allocation_regression.nil?
       violations << "allocation regression cannot be calculated from a zero baseline"
-    elsif allocation_regression > max_allocation_regression
+    elsif allocation_regression - max_allocation_regression > PERCENT_EPSILON
       violations << format(
         "allocation regression %.3f%% exceeds %.3f%%",
         allocation_regression,

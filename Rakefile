@@ -44,19 +44,29 @@ end
 
 namespace :benchmark do
   desc "Compare same-environment benchmark results with an explicit regression threshold"
-  task :check, [:before, :after, :max_regression] do |_task, arguments|
+  task :check, [:before, :after, :max_regression, :max_allocation_regression] do |_task, arguments|
     before = arguments[:before]
     after = arguments[:after]
     max_regression = arguments[:max_regression]
     abort 'usage: rake "benchmark:check[BEFORE.json,AFTER.json,MAX_PERCENT]"' unless before && after && max_regression
 
-    ruby "benchmark/compare.rb", "--max-regression=#{max_regression}", before, after
+    command = ["benchmark/compare.rb", "--max-regression=#{max_regression}"]
+    if arguments[:max_allocation_regression]
+      command << "--max-allocation-regression=#{arguments[:max_allocation_regression]}"
+    end
+    ruby(*command, before, after)
   end
 end
 
 namespace :release do
+  desc "Require every release input to be committed"
+  task :clean do
+    status = IO.popen(%w[git status --porcelain=v1 --untracked-files=all], &:read)
+    abort "release worktree is not clean:\n#{status}" unless status.empty?
+  end
+
   desc "Run every deterministic release gate except the environment-specific benchmark comparison"
-  task check: %w[generated conformance fuzz security package]
+  task check: %w[release:clean generated conformance fuzz security package]
 end
 
 task default: :spec

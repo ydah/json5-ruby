@@ -1,26 +1,39 @@
 {
   "ruby": "ruby 4.0.0 (2025-12-25 revision 553f1675f3) +PRISM [arm64-darwin24]",
   "engine": "4.0.0",
+  "platform": "arm64-darwin24",
+  "host_os": "darwin24",
+  "host_cpu": "arm64",
+  "cpu_model": "arm64",
+  "hostname": "yudai.takada",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.4.4.1)",
+  "yjit": false,
+  "environment": {
+    "rubyopt": "",
+    "malloc_conf": "",
+    "benchmark_profile": "default"
+  },
   "fixture": "sample.json5",
   "fixture_sha256": "ce9d2da657189c56a1eb01ab4c921bf95b21c30a60df73aa4f6c635c8d279281",
   "bytes": 72,
   "iterations": 5,
+  "warmup": 1,
   "samples_seconds": [
-    0.00017100002150982618,
-    0.00014600000577047467,
-    0.0001440000196453184,
-    0.000155999994603917,
-    0.00014399999054148793
+    0.00016500000492669642,
+    0.00016399999731220305,
+    0.00014699998428113759,
+    0.0011430000013206154,
+    0.0001660000125411898
   ],
-  "median_seconds": 0.00014600000577047467,
-  "p95_seconds": 0.00017100002150982618,
+  "median_seconds": 0.00016500000492669642,
+  "p95_seconds": 0.0011430000013206154,
   "allocated_objects": [
-    684,
-    670,
-    670,
-    670,
-    670
+    769,
+    758,
+    758,
+    758,
+    758
   ],
-  "median_allocated_objects": 670,
-  "checksum": 2469663821136607249
+  "median_allocated_objects": 758,
+  "checksum": "f0d67769dab6f8064cfbb98be636ee7fa60b2d24a4b4c4064e10bb97672fb6bb"
 }

@@ -91,14 +91,22 @@ fixture, Ruby runtime, and machine. Capture before/after files with
 ruby benchmark/run.rb --iterations=25 --warmup=5 --output=before.json
 # apply the candidate change, using the same host and Ruby
 ruby benchmark/run.rb --iterations=25 --warmup=5 --output=after.json
-bundle exec rake "benchmark:check[before.json,after.json,5]"
+bundle exec rake "benchmark:check[before.json,after.json,5,5]"
 ```
 
-The final argument is the maximum allowed median-runtime regression percentage.
-The comparison rejects incompatible or invalid result metadata and exits
-nonzero when the threshold is exceeded. GitHub-hosted CI uploads a benchmark
-artifact as report-only because those runners do not provide a stable
-performance environment.
+The final two arguments are the maximum allowed median-runtime and allocation
+regression percentages. The comparison requires identical fixture/result
+checksums, Ruby/OS/CPU/compiler/host metadata, warmup and iteration settings,
+YJIT state, and relevant environment knobs; incompatible or invalid results are
+rejected. GitHub-hosted CI uploads a report-only artifact because those runners
+do not provide a stable performance environment. A same-repository PR can also
+use the opt-in `json5-benchmark` self-hosted runner gate by setting the repository
+variable `BENCHMARK_RUNNER_ENABLED=true`; it measures the base and candidate on
+that same runner and enforces both 5% thresholds. Runner operators remain
+responsible for a stable power/performance profile.
+
+`release:check` also refuses uncommitted or untracked files, so commit intended
+generated evidence before running the final release gate.
 
 The generated parser, Automaton IR, verification report, metrics, grammar,
 source manifest, fixed Unicode 3.0.0 input, and conformance matrix are checked
