@@ -181,8 +181,9 @@ protocol_write.call(
 while (command = $stdin.gets)
   match = /\Ameasure ([0-9a-f]{64}) (retain|skip)\n\z/.match(command)
   abort "unknown worker command" unless match
-  protocol_write.call(json_generate.call(measure.call(match[1], match[2] == "retain")) + "\n")
+  result = measure.call(match[1], match[2] == "retain")
   gc_start.call(full_mark: true, immediate_sweep: true)
+  protocol_write.call(json_generate.call(result) + "\n")
 end
 end
 
