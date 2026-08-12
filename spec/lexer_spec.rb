@@ -28,6 +28,17 @@ RSpec.describe JSON5::Lexer do
     expect { tokens("1name") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_number") }
   end
 
+  it "locates invalid identifier characters at their source span" do
+    expect { tokens("\\u0021") }.to raise_error(JSON5::LexError) { |error|
+      expect(error.code).to eq("invalid_identifier_character")
+      expect([error.byte_offset, error.end_byte_offset, error.line, error.column]).to eq([0, 6, 1, 1])
+    }
+    expect { tokens("𐀀") }.to raise_error(JSON5::LexError) { |error|
+      expect(error.code).to eq("invalid_identifier_character")
+      expect([error.byte_offset, error.end_byte_offset, error.line, error.column]).to eq([0, 4, 1, 1])
+    }
+  end
+
   it "supports JSON5 strings and line continuations" do
     token = tokens("'a\\A\\x42\\u0043\\\n b'").first
     expect(token.value.code_units).to eq([97, 65, 66, 67, 32, 98])

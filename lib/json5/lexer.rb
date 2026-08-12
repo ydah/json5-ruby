@@ -181,20 +181,21 @@ module JSON5
     end
 
     def consume_identifier_character(units, first:)
+      start = input.mark
       if input.peek_byte == 0x5c
         unit = consume_identifier_escape
         valid = first ? UnicodeTables.identifier_start?(unit) : UnicodeTables.identifier_part?(unit)
-        raise_error("invalid_identifier_character", "escaped character is not valid in IdentifierName", input.mark, LexError) unless valid
+        raise_error("invalid_identifier_character", "escaped character is not valid in IdentifierName", start, LexError) unless valid
         units << unit
         return
       end
       codepoint, = input.peek_codepoint
-      valid = first ? identifier_start_codepoint?(codepoint) : identifier_part_codepoint?(codepoint)
-      raise_error("invalid_identifier_character", "character is not valid in IdentifierName", input.mark, LexError) unless valid
       input.consume_codepoint
       if codepoint > 0xffff
-        raise_error("invalid_identifier_character", "non-BMP identifier characters are not supported", input.mark, LexError)
+        raise_error("invalid_identifier_character", "non-BMP identifier characters are not supported", start, LexError)
       end
+      valid = first ? identifier_start_codepoint?(codepoint) : identifier_part_codepoint?(codepoint)
+      raise_error("invalid_identifier_character", "character is not valid in IdentifierName", start, LexError) unless valid
       units << codepoint
     end
 
