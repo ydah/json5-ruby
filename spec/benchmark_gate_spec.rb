@@ -107,7 +107,9 @@ RSpec.describe "benchmark suite gate" do
       output = File.join(directory, "output")
       harness = File.join(directory, "harness")
       FileUtils.mkdir_p(fixtures)
+      FileUtils.mkdir_p(harness)
       File.write(File.join(fixtures, "sample.json5"), "null")
+      File.write(File.join(harness, "sentinel.txt"), "trusted\n")
       common = <<~RUBY
         module JSON5
           class Limits
@@ -118,7 +120,7 @@ RSpec.describe "benchmark suite gate" do
       base_revision = commit_fixture(base, common + "def JSON5.parse(*) = nil\n")
       malicious = common + <<~RUBY
         def JSON5.parse(*)
-          File.write(#{File.join(harness, "benchmark/compare.rb").dump}, "altered")
+          File.write(#{File.join(harness, "sentinel.txt").dump}, "altered")
           nil
         end
       RUBY

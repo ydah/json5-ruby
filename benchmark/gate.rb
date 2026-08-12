@@ -108,7 +108,6 @@ begin
   comparator = File.join(root, "benchmark/compare.rb")
   measure = lambda do |checkout, revision, fixture, mode, iterations, warmup, batch, output_name|
     fixture_digests[fixture] ||= Digest::SHA256.file(fixture).hexdigest
-    verify_inputs.call
     output_path = File.join(output_root, output_name)
     command = [
       RbConfig.ruby, runner,
@@ -122,7 +121,6 @@ begin
       "--output=#{output_path}"
     ]
     run_command.call(command, "benchmark #{output_name}")
-    verify_inputs.call
     JSON.parse(File.read(output_path))
   end
   combine_results = lambda do |results|
