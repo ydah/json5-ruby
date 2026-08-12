@@ -45,7 +45,9 @@ document.root.raw
 ```
 
 `Document` nodes retain byte spans, raw lexemes, decoded code units, and
-leading trivia. The source is copied and frozen by default.
+leading/trailing trivia. Member nodes expose trivia before `:` and around the
+comma/closing separator; array nodes expose the corresponding element
+separator trivia. The source is copied and frozen by default.
 
 ## Limits and diagnostics
 
