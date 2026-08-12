@@ -58,6 +58,7 @@ module JSON5
           value = parse_value
           enforce_entry_limit(members.length + 1)
           separator = advance
+          member_trailing_trivia = separator.kind == "," ? separator.leading_trivia : []
           members << MemberNode.new(
             name: name,
             value: value,
@@ -67,11 +68,12 @@ module JSON5
             start_byte: name.start_byte,
             end_byte: value.end_byte,
             leading_trivia: name.leading_trivia,
-            trailing_trivia: separator.leading_trivia,
+            trailing_trivia: member_trailing_trivia,
             colon_leading_trivia: colon.leading_trivia
           )
           if separator.kind == "}"
             close = separator
+            trailing_trivia = close.leading_trivia
             break
           end
           fail_parse("unexpected_token", "expected ',' or '}' in object", separator) unless separator.kind == ","
@@ -80,7 +82,6 @@ module JSON5
             trailing_trivia = close.leading_trivia
             break
           end
-          @current = advance
         end
       else
         trailing_trivia = close.leading_trivia
@@ -101,15 +102,16 @@ module JSON5
       trailing_trivia = []
       close = advance
       unless close.kind == "]"
+        @current = close
         loop do
-          @current = close
           element = parse_value
           enforce_entry_limit(elements.length + 1)
           elements << element
           separator = advance
-          element_trailing_trivia << separator.leading_trivia
+          element_trailing_trivia << (separator.kind == "," ? separator.leading_trivia : [])
           if separator.kind == "]"
             close = separator
+            trailing_trivia = close.leading_trivia
             break
           end
           fail_parse("unexpected_token", "expected ',' or ']' in array", separator) unless separator.kind == ","
@@ -118,7 +120,6 @@ module JSON5
             trailing_trivia = close.leading_trivia
             break
           end
-          @current = advance
         end
       else
         trailing_trivia = close.leading_trivia
@@ -171,12 +172,47 @@ module JSON5
     def scalar_string(token)
       StringNode.new(
         code_units: token.value,
-        quote: token.raw.getbyte(0),
+        quote: @source.getbyte(token.start_byte),
+        escape_spans: string_escape_spans(token),
         source: @source,
         start_byte: token.start_byte,
         end_byte: token.end_byte,
         leading_trivia: token.leading_trivia
       )
+    end
+
+    def string_escape_spans(token)
+      spans = []
+      index = token.start_byte + 1
+      content_end = token.end_byte - 1
+      while index < content_end
+        unless @source.getbyte(index) == 0x5c
+          index += utf8_width(@source.getbyte(index))
+          next
+        end
+
+        start_byte = index
+        index = escape_end_byte(index + 1)
+        spans << ByteSpan.new(start_byte, index)
+      end
+      spans
+    end
+
+    def escape_end_byte(marker_byte)
+      marker = @source.getbyte(marker_byte)
+      return marker_byte + 3 if marker == 0x78
+      return marker_byte + 5 if marker == 0x75
+      return marker_byte + 2 if marker == 0x0d && @source.getbyte(marker_byte + 1) == 0x0a
+
+      marker_byte + utf8_width(marker)
+    end
+
+    def utf8_width(byte)
+      return 1 if byte < 0x80
+      return 2 if byte < 0xe0
+      return 3 if byte < 0xf0
+
+      4
     end
 
     def scalar_number(token)
