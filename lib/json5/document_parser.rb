@@ -1,0 +1,213 @@
+# frozen_string_literal: true
+
+module JSON5
+  class DocumentParser
+    def initialize(source, limits:, diagnostics:, filename:, preserve_trivia: true, collected_diagnostics: [])
+      @source = source
+      @limits = limits
+      @input = Input.new(source, limits: limits)
+      @lexer = Lexer.new(
+        @input,
+        limits: limits,
+        diagnostics: diagnostics,
+        filename: filename,
+        preserve_trivia: preserve_trivia
+      )
+      @filename = filename
+      @diagnostics = collected_diagnostics
+      @current = nil
+    end
+
+    def parse
+      root = parse_value
+      eof = advance
+      trailing = eof.leading_trivia
+      unless eof.kind == :EOF
+        fail_parse("trailing_tokens", "multiple top-level values are not allowed", eof)
+      end
+      Document.new(source: @source, root: root, diagnostics: @diagnostics, trailing_trivia: trailing)
+    end
+
+    private
+
+    def parse_value
+      token = advance
+      case token.kind
+      when "{" then parse_object(token)
+      when "[" then parse_array(token)
+      when :STRING then scalar_string(token)
+      when :NUMBER, :INFINITY, :NAN then scalar_number(token)
+      when :TRUE then scalar_literal(token, true)
+      when :FALSE then scalar_literal(token, false)
+      when :NULL then scalar_literal(token, nil)
+      else
+        fail_parse("unexpected_token", "expected a JSON5 value", token)
+      end
+    end
+
+    def parse_object(open)
+      members = []
+      close = advance
+      unless close.kind == "}"
+        @current = close
+        loop do
+          name = parse_member_name
+          colon = advance
+          fail_parse("unexpected_token", "expected ':' after object member name", colon) unless colon.kind == ":"
+          value = parse_value
+          enforce_entry_limit(members.length + 1)
+          members << MemberNode.new(
+            name: name,
+            value: value,
+            colon_start_byte: colon.start_byte,
+            colon_end_byte: colon.end_byte,
+            source: @source,
+            start_byte: name.start_byte,
+            end_byte: value.end_byte,
+            leading_trivia: name.leading_trivia
+          )
+          separator = advance
+          break close = advance if separator.kind == "," && peek.kind == "}"
+          break close = separator if separator.kind == "}"
+          fail_parse("unexpected_token", "expected ',' or '}' in object", separator) unless separator.kind == ","
+          close = advance
+          break if close.kind == "}"
+          @current = close
+        end
+      end
+      ObjectNode.new(
+        members: members,
+        source: @source,
+        start_byte: open.start_byte,
+        end_byte: close.end_byte,
+        leading_trivia: open.leading_trivia
+      )
+    end
+
+    def parse_array(open)
+      elements = []
+      close = advance
+      unless close.kind == "]"
+        loop do
+          @current = close
+          element = parse_value
+          enforce_entry_limit(elements.length + 1)
+          elements << element
+          separator = advance
+          break close = advance if separator.kind == "," && peek.kind == "]"
+          break close = separator if separator.kind == "]"
+          fail_parse("unexpected_token", "expected ',' or ']' in array", separator) unless separator.kind == ","
+          close = advance
+          break if close.kind == "]"
+          @current = close
+        end
+      end
+      ArrayNode.new(
+        elements: elements,
+        source: @source,
+        start_byte: open.start_byte,
+        end_byte: close.end_byte,
+        leading_trivia: open.leading_trivia
+      )
+    end
+
+    def parse_member_name
+      token = advance
+      case token.kind
+      when :STRING
+        scalar_string(token)
+      when :IDENTIFIER_NAME
+        IdentifierNameNode.new(
+          code_units: token.value,
+          source: @source,
+          start_byte: token.start_byte,
+          end_byte: token.end_byte,
+          leading_trivia: token.leading_trivia
+        )
+      when :TRUE, :FALSE, :NULL
+        IdentifierNameNode.new(
+          code_units: token.value,
+          source: @source,
+          start_byte: token.start_byte,
+          end_byte: token.end_byte,
+          leading_trivia: token.leading_trivia
+        )
+      when :INFINITY, :NAN
+        IdentifierNameNode.new(
+          code_units: ECMAString.new(token.value.raw.each_codepoint.to_a),
+          source: @source,
+          start_byte: token.start_byte,
+          end_byte: token.end_byte,
+          leading_trivia: token.leading_trivia
+        )
+      else
+        fail_parse("unexpected_token", "expected an object member name", token)
+      end
+    end
+
+    def scalar_string(token)
+      StringNode.new(
+        code_units: token.value,
+        quote: token.raw.getbyte(0),
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def scalar_number(token)
+      value = token.value.is_a?(NumberValue) ? token.value : NumberValue.new(token.value)
+      NumberNode.new(
+        classification: value.kind,
+        sign: value.raw.start_with?("-") ? :- : value.raw.start_with?("+") ? :+ : nil,
+        lexeme: token.raw,
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def scalar_literal(token, value)
+      LiteralNode.new(
+        value: value,
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def advance
+      token = @current || @lexer.next_token
+      @current = nil
+      token
+    end
+
+    def peek
+      @current ||= @lexer.next_token
+    end
+
+    def fail_parse(code, message, token)
+      raise ParseError.new(
+        message,
+        code: code,
+        filename: @filename,
+        byte_offset: token.start_byte,
+        end_byte_offset: token.end_byte,
+        line: token.line,
+        column: token.column,
+        unexpected: token.kind.to_s
+      )
+    end
+
+    def enforce_entry_limit(count)
+      return unless @limits.max_container_entries && count > @limits.max_container_entries
+      raise LimitError.new(
+        "container exceeds max_container_entries",
+        code: "maximum_container_entries_exceeded"
+      )
+    end
+  end
+end

@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+RSpec.describe "JSON5 safety boundaries" do
+  it "enforces depth, token, and container limits" do
+    expect { JSON5.parse("[[0]]", limits: JSON5::Limits.new(max_depth: 1)) }.to raise_error(JSON5::DepthError)
+    expect { JSON5.parse("'abc'", limits: JSON5::Limits.new(max_string_code_units: 2)) }.to raise_error(JSON5::LimitError)
+    expect { JSON5.parse("/* abc */ 1", limits: JSON5::Limits.new(max_comment_bytes: 4)) }.to raise_error(JSON5::LimitError)
+    expect { JSON5.parse("12345", limits: JSON5::Limits.new(max_number_bytes: 3)) }.to raise_error(JSON5::LimitError)
+    expect { JSON5.parse("[1, 2]", limits: JSON5::Limits.new(max_container_entries: 1)) }.to raise_error(JSON5::LimitError)
+  end
+
+  it "keeps error excerpts bounded" do
+    source = "1" * 10_000
+    error = begin
+      JSON5.parse(source, limits: JSON5::Limits.new(max_number_bytes: 100))
+    rescue JSON5::Error => raised
+      raised
+    end
+    expect(error.excerpt.bytesize).to be <= 81
+  end
+
+  it "preserves negative zero and special number semantics" do
+    native = JSON5.parse("-0")
+    float = JSON5.parse("-0", number_mode: :float)
+    bits = ->(value) { [value].pack("G").unpack1("Q>") }
+    expect(bits.call(native)).to eq(0x8000000000000000)
+    expect(bits.call(float)).to eq(0x8000000000000000)
+    expect(JSON5.parse("Infinity")).to eq(Float::INFINITY)
+    expect(JSON5.parse("-Infinity")).to eq(-Float::INFINITY)
+    expect(JSON5.parse("NaN")).to be_nan
+  end
+
+  it "does not share parser state between threads" do
+    sources = (1..8).map { |index| "{value: #{index}}" }
+    values = sources.map { |source| Thread.new { JSON5.parse(source) } }.map(&:value)
+    expect(values.map { |value| value["value"] }).to eq((1..8).to_a)
+  end
+
+  it "does not intern object keys as symbols" do
+    name = "key_#{Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)}"
+    value = JSON5.parse("{#{name}: 1}")
+    expect(value.keys).to eq([name])
+    expect(value.keys.first).to be_a(String)
+  end
+
+  it "keeps diagnostics when a document callback is supplied" do
+    callbacks = []
+    document = JSON5.parse_document("'a\u2029b'", diagnostics: ->(diagnostic) { callbacks << diagnostic })
+    expect(document.diagnostics.map(&:code)).to eq(["unescaped_paragraph_separator_in_string"])
+    expect(callbacks.map(&:code)).to eq(["unescaped_paragraph_separator_in_string"])
+  end
+end

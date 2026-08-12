@@ -23,8 +23,8 @@ rule
     | '{' members ',' '}' { result = @builder.object(val[1]) }
 
   members
-    : member { result = [val[0]] }
-    | members ',' member { result = val[0] << val[2] }
+    : member { result = @builder.member_list(val[0]) }
+    | members ',' member { result = @builder.append_member(val[0], val[2]) }
 
   member
     : member_name ':' value { result = [val[0], val[2]] }
@@ -44,8 +44,8 @@ rule
     | '[' elements ',' ']' { result = @builder.array(val[1]) }
 
   elements
-    : value { result = [val[0]] }
-    | elements ',' value { result = val[0] << val[2] }
+    : value { result = @builder.element_list(val[0]) }
+    | elements ',' value { result = @builder.append_element(val[0], val[2]) }
 end
 ---- inner
 def initialize(lexer, builder)

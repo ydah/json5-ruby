@@ -23,6 +23,8 @@ RSpec.describe JSON5::Lexer do
 
   it "supports Unicode identifiers while rejecting non-identifiers" do
     expect(tokens("π").first.kind).to eq(:IDENTIFIER_NAME)
+    expect(tokens("a\\u200c").first.kind).to eq(:IDENTIFIER_NAME)
+    expect { tokens("\\u037f") }.to raise_error(JSON5::LexError)
     expect { tokens("1name") }.to raise_error(JSON5::LexError) { |error| expect(error.code).to eq("invalid_number") }
   end
 

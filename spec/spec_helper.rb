@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "json5"
+require "stringio"
+require "json"
 
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure

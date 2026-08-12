@@ -1,2 +1,5 @@
 This project includes generated parser artifacts produced with Ibex 0.3.0.
 Ibex is used during development and is not a runtime dependency.
+
+UnicodeData-3.0.0.txt is Copyright © 1991-2000 Unicode, Inc. and is
+redistributed under the Unicode Terms of Use documented in tool/unicode/README.md.

@@ -1,0 +1,5 @@
+{
+  unquoted: 'value',
+  number: 0x2a,
+  array: [true, false, null,],
+}

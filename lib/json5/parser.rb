@@ -10,7 +10,9 @@ module JSON5
       diagnostics: nil,
       limits: Limits.default,
       filename: nil,
-      freeze: false
+      freeze: false,
+      preserve_trivia: true,
+      borrow_source: false
     }.freeze
 
     def self.parse(source, **options)
@@ -23,7 +25,39 @@ module JSON5
       end
       limits = options.fetch(:limits, Limits.default)
       source = read_source(io, limits)
+      source = source.dup.force_encoding(Encoding::UTF_8) if source.encoding == Encoding::ASCII_8BIT
       parse(source, **options)
+    end
+
+    def self.parse_document(source, **options)
+      merged = DEFAULT_OPTIONS.merge(options)
+      unless source.is_a?(String)
+        raise TypeError, "source must be a String"
+      end
+      owned_source = merged.fetch(:borrow_source) ? source : source.dup.freeze
+      collected_diagnostics = []
+      diagnostics = merged.fetch(:diagnostics)
+      diagnostic_target = case diagnostics
+      when Array
+        collected_diagnostics = diagnostics
+        diagnostics
+      when :ignore
+        :ignore
+      else
+        if diagnostics.respond_to?(:call)
+          ->(diagnostic) { collected_diagnostics << diagnostic; diagnostics.call(diagnostic) }
+        else
+          collected_diagnostics
+        end
+      end
+      DocumentParser.new(
+        owned_source,
+        limits: merged.fetch(:limits),
+        diagnostics: diagnostic_target,
+        filename: merged.fetch(:filename),
+        preserve_trivia: merged.fetch(:preserve_trivia),
+        collected_diagnostics: collected_diagnostics
+      ).parse
     end
 
     def self.read_source(io, limits)
@@ -60,11 +94,12 @@ module JSON5
         diagnostics: @options.fetch(:diagnostics),
         filename: @options.fetch(:filename)
       )
+      @lexer = lexer
       generated = GeneratedParser.new(lexer, builder)
       generated.parse_tokens
     rescue JSON5::Error
       raise
-    rescue StandardError => error
+    rescue Ibex::Runtime::ParseError => error
       raise translate_parse_error(error)
     end
 
@@ -84,14 +119,17 @@ module JSON5
     def translate_parse_error(error)
       expected = error.respond_to?(:expected_tokens) ? error.expected_tokens : nil
       unexpected = error.respond_to?(:token_name) ? error.token_name : nil
+      token = @lexer&.last_token
+      message = "unexpected #{unexpected || 'token'}"
+      message += "; expected #{expected.join(', ')}" if expected && !expected.empty?
       ParseError.new(
-        error.message,
+        message,
         code: "unexpected_token",
         filename: @options.fetch(:filename),
-        byte_offset: @input.index,
-        end_byte_offset: @input.index,
-        line: @input.line,
-        column: @input.column,
+        byte_offset: token&.start_byte || @input.index,
+        end_byte_offset: token&.end_byte || @input.index,
+        line: token&.line || @input.line,
+        column: token&.column || @input.column,
         unexpected: unexpected,
         expected: expected
       )

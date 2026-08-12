@@ -22,7 +22,10 @@ Gem::Specification.new do |spec|
     "lib/**/*.rb",
     "lib/**/*.json",
     "docs/conformance-matrix.md",
-    "tool/sources.yml"
+    "tool/sources.yml",
+    "tool/unicode/README.md",
+    "tool/unicode/checksums.txt",
+    "tool/unicode/UnicodeData-3.0.0.txt"
   ]
   spec.require_paths = ["lib"]
   spec.add_development_dependency "ibex", "= 0.3.0"

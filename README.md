@@ -1,39 +1,87 @@
-# Json5
+# json5-ruby
 
-TODO: Delete this and the text below, and describe your gem
-
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/json5`. To experiment with that code, run `bin/console` for an interactive prompt.
+`json5-ruby` is a Pure Ruby JSON5 1.0.0 parser. Its syntactic parser is
+generated from `grammar/json5.y` with Ibex 0.3.0; Ibex and ibex-runtime are
+development/build dependencies only.
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
-```
-
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "json5-ruby"
 ```
 
 ## Usage
 
-TODO: Write usage instructions here
+```ruby
+require "json5"
+
+JSON5.parse(<<~JSON5)
+  {
+    unquoted: 'value',
+    hex: 0x2a,
+    values: [true, null,],
+  }
+JSON5
+# {"unquoted"=>"value", "hex"=>42, "values"=>[true, nil]}
+```
+
+The parser accepts comments, single-quoted strings, trailing commas,
+IdentifierName keys, hexadecimal numbers, `Infinity`, and `NaN`. Input must be
+a valid UTF-8 or US-ASCII Ruby `String`; other encodings are not implicitly
+transcoded.
+
+`JSON5.parse` returns Ruby values by default. Use `number_mode: :float` or
+`:lexeme`, `string_mode: :code_units` for exact UTF-16 code units, and
+`duplicate_keys: :first`, `:error`, or `:preserve` when the default last-value
+policy is not appropriate. Lone surrogates require code-unit mode or
+`parse_document` because Ruby UTF-8 strings cannot represent them losslessly.
+
+```ruby
+document = JSON5.parse_document("{ /* keep me */ answer: 0x2a, }")
+document.root.raw
+# "{ /* keep me */ answer: 0x2a, }"
+```
+
+`Document` nodes retain byte spans, raw lexemes, decoded code units, and
+leading trivia. The source is copied and frozen by default.
+
+## Limits and diagnostics
+
+`JSON5::Limits.default` protects input size, nesting depth, string and number
+length, comment length, and container entries. Pass `limits:
+JSON5::Limits.unbounded` only for trusted input. Diagnostics can be collected in
+an array or sent to a callable; by default warnings are sent to `Warning.warn`.
+Unescaped U+2028 and U+2029 in strings produce diagnostics.
+
+```ruby
+warnings = []
+JSON5.parse("'line\u2028separator'", diagnostics: warnings)
+warnings.first.code
+# "unescaped_line_separator_in_string"
+```
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```sh
+bundle install
+bundle exec rake
+ruby script/generate_parser
+ruby script/check_generated
+gem build json5.gemspec
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+The generated parser, Automaton IR, verification report, metrics, grammar,
+source manifest, fixed Unicode 3.0.0 input, and conformance matrix are checked in. Runtime dependencies
+are intentionally empty. See `docs/conformance-matrix.md` for the coverage
+map and the design/work-plan documents under `.idea/` for the implementation
+boundary and release checklist.
 
-## Contributing
+## Compatibility
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/json5.
+The public API is `JSON5`; `Json5` remains an alias for the initial gem
+scaffold. The supported Ruby version is 3.2 or newer. This project does not
+execute input as Ruby code and never converts member names to symbols.
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+MIT. See [LICENSE.txt](LICENSE.txt).

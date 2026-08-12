@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+RSpec.describe "JSON5 public API" do
+  it "supports all duplicate key policies" do
+    source = '{a: 1, "a": 2, \\u0061: 3}'
+    expect(JSON5.parse(source, duplicate_keys: :last)).to eq("a" => 3)
+    expect(JSON5.parse(source, duplicate_keys: :first)).to eq("a" => 1)
+    expect { JSON5.parse(source, duplicate_keys: :error) }.to raise_error(JSON5::DuplicateKeyError)
+    preserved = JSON5.parse(source, duplicate_keys: :preserve)
+    expect(preserved.members.map(&:key)).to eq(%w[a a a])
+    expect(preserved.members.map(&:value)).to eq([1, 2, 3])
+  end
+
+  it "supports exact string and lexeme modes" do
+    value = JSON5.parse("'\\uD800'", string_mode: :code_units)
+    expect(value).to be_a(JSON5::ECMAString)
+    expect(value.code_units).to eq([0xd800])
+    number = JSON5.parse("0x2a", number_mode: :lexeme)
+    expect(number).to be_a(JSON5::NumberValue)
+    expect(number.raw).to eq("0x2a")
+  end
+
+  it "loads from an IO and enforces input limits" do
+    expect(JSON5.load(StringIO.new("{a: 1}"))).to eq("a" => 1)
+    limits = JSON5::Limits.new(max_input_bytes: 3)
+    expect { JSON5.parse("1234", limits: limits) }.to raise_error(JSON5::LimitError)
+  end
+end

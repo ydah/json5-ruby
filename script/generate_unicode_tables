@@ -1,41 +1,54 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-output = File.expand_path("../lib/json5/unicode_tables.rb", __dir__)
+require "digest"
 
-def ranges_for
-  points = (0..0xffff).select do |codepoint|
-    next false if codepoint.between?(0xd800, 0xdfff)
-    character = [codepoint].pack("U")
-    yield character
+root = File.expand_path("..", __dir__)
+source = File.join(root, "tool/unicode/UnicodeData-3.0.0.txt")
+output = File.join(root, "lib/json5/unicode_tables.rb")
+expected_sha256 = "f41d967bc458ee106f0c3948bfad71cd0860d96c49304e3fd02eaf2bbae4b6d9"
+actual_sha256 = Digest::SHA256.file(source).hexdigest
+abort "UnicodeData checksum mismatch" unless actual_sha256 == expected_sha256
+
+categories = Hash.new { |hash, key| hash[key] = [] }
+first = nil
+File.foreach(source) do |line|
+  fields = line.chomp.split(";")
+  codepoint = fields.fetch(0).to_i(16)
+  name = fields.fetch(1)
+  category = fields.fetch(2)
+  if name.end_with?(", First>")
+    first = [codepoint, category]
+    next
   end
-  points.slice_when { |left, right| right != left + 1 }.flat_map { |range| [range.first, range.last] }
+  if name.end_with?(", Last>")
+    start_codepoint, first_category = first || raise("missing Unicode First record")
+    abort "Unicode range category mismatch" unless first_category == category
+    (start_codepoint..codepoint).each { |point| categories[category] << point }
+    first = nil
+    next
+  end
+  categories[category] << codepoint
 end
 
-letter = ->(character) { character.match?(/\p{L}/) }
-letter_number = ->(character) { character.match?(/\p{Nl}/) }
-combining_mark = ->(character) { character.match?(/\p{Mn}|\p{Mc}/) }
-decimal_digit = ->(character) { character.match?(/\p{Nd}/) }
-connector = ->(character) { character.match?(/\p{Pc}/) }
-space_separator = ->(character) { character.match?(/\p{Zs}/) }
-
-identifier_start = ranges_for { |character| letter.call(character) || letter_number.call(character) }
-identifier_part = ranges_for do |character|
-  letter.call(character) || letter_number.call(character) || combining_mark.call(character) ||
-    decimal_digit.call(character) || connector.call(character)
+def ranges(points)
+  points.sort.uniq.slice_when { |left, right| right != left + 1 }.flat_map { |range| [range.first, range.last] }
 end
-identifier_part.concat([0x200c, 0x200c, 0x200d, 0x200d]).sort!
-space_ranges = ranges_for { |character| space_separator.call(character) }
+
+identifier_start = %w[Lu Ll Lt Lm Lo Nl].flat_map { |category| categories.fetch(category) }.select { |point| point <= 0xffff }
+identifier_part = (identifier_start + %w[Mn Mc Nd Pc].flat_map { |category| categories.fetch(category) }).select { |point| point <= 0xffff }
+space_separator = categories.fetch("Zs").select { |point| point <= 0xffff }
 
 File.write(output, <<~RUBY)
   # frozen_string_literal: true
 
   module JSON5
     module UnicodeTables
-      # Generated from the Ruby Unicode database at generation time.
-      IDENTIFIER_START_RANGES = #{identifier_start.inspect}.freeze
-      IDENTIFIER_PART_RANGES = #{identifier_part.inspect}.freeze
-      SPACE_SEPARATOR_RANGES = #{space_ranges.inspect}.freeze
+      UNICODE_VERSION = "3.0.0".freeze
+      UNICODE_DATA_SHA256 = "#{actual_sha256}".freeze
+      IDENTIFIER_START_RANGES = #{ranges(identifier_start).inspect}.freeze
+      IDENTIFIER_PART_RANGES = #{ranges(identifier_part).inspect}.freeze
+      SPACE_SEPARATOR_RANGES = #{ranges(space_separator).inspect}.freeze
 
       module_function
 

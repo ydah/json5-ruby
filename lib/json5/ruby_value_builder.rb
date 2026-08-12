@@ -30,6 +30,7 @@ module JSON5
       when :code_units
         value
       else
+        emit_lone_surrogate_warning(value) if @lone_surrogate == :replace
         value.to_utf8(lone_surrogate: @lone_surrogate)
       end
       @freeze_values ? deep_freeze(result) : result
@@ -83,10 +84,30 @@ module JSON5
       @freeze_values ? deep_freeze(result) : result
     end
 
+    def member_list(member)
+      enforce_entry_limit(1)
+      [member]
+    end
+
+    def append_member(members, member)
+      enforce_entry_limit(members.length + 1)
+      members << member
+    end
+
     def array(values)
       enforce_entry_limit(values.length)
       result = values
       @freeze_values ? deep_freeze(result) : result
+    end
+
+    def element_list(element)
+      enforce_entry_limit(1)
+      [element]
+    end
+
+    def append_element(elements, element)
+      enforce_entry_limit(elements.length + 1)
+      elements << element
     end
 
     private
@@ -114,6 +135,16 @@ module JSON5
         value.each { |key, item| deep_freeze(key); deep_freeze(item) }
       end
       value.freeze
+    end
+
+    def emit_lone_surrogate_warning(value)
+      return unless value.code_units.any? { |unit| unit.between?(0xd800, 0xdfff) }
+      @diagnostics.emit(
+        code: "lone_surrogate_replaced",
+        message: "lone surrogate was replaced with U+FFFD",
+        byte_offset: 0,
+        end_byte_offset: 0
+      )
     end
   end
 end

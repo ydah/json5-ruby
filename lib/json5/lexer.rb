@@ -32,7 +32,7 @@ module JSON5
     DECIMAL_DIGITS = "0123456789".freeze
     EMPTY_TRIVIA = [].freeze
 
-    attr_reader :input
+    attr_reader :input, :last_token
 
     def initialize(input, limits: Limits.default, diagnostics: nil, filename: nil, preserve_trivia: false)
       @input = input
@@ -41,6 +41,7 @@ module JSON5
       @filename = filename
       @preserve_trivia = preserve_trivia
       @leading_trivia = []
+      @depth = 0
     end
 
     def next_token
@@ -64,7 +65,7 @@ module JSON5
     end
 
     def finish_token(kind, value, start)
-      Token.new(
+      token = Token.new(
         kind,
         value,
         start.byte_offset,
@@ -73,10 +74,22 @@ module JSON5
         start.column,
         input.byteslice(start.byte_offset),
         (@preserve_trivia ? @leading_trivia.freeze : EMPTY_TRIVIA)
-      ).tap { @leading_trivia = [] }
+      )
+      @last_token = token
+      @leading_trivia = []
+      token
     end
 
     def consume_punctuation
+      byte = input.peek_byte
+      if byte == 0x7b || byte == 0x5b
+        @depth += 1
+        if @limits.max_depth && @depth > @limits.max_depth
+          raise_error("maximum_depth_exceeded", "nested value exceeds max_depth", input.mark, DepthError)
+        end
+      elsif (byte == 0x7d || byte == 0x5d) && @depth.positive?
+        @depth -= 1
+      end
       input.consume_byte
       nil
     end

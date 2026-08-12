@@ -12,6 +12,9 @@ require_relative "json5/token"
 require_relative "json5/unicode_tables"
 require_relative "json5/lexer"
 require_relative "json5/ruby_value_builder"
+require_relative "json5/document"
+require_relative "json5/document_nodes"
+require_relative "json5/document_parser"
 require_relative "json5/generated_parser"
 require_relative "json5/parser"
 
@@ -31,5 +34,9 @@ module JSON5
     true
   rescue JSON5::Error
     false
+  end
+
+  def parse_document(source, **options)
+    Parser.parse_document(source, **options)
   end
 end
