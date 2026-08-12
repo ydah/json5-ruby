@@ -72,6 +72,15 @@ module JSON5
         chunk = io.read(chunk_size)
         break if chunk.nil? || chunk.empty?
         source << chunk
+        next unless source.bytesize > limits.max_input_bytes
+
+        raise LimitError.new(
+          "input exceeds max_input_bytes",
+          code: "maximum_input_size_exceeded",
+          byte_offset: limits.max_input_bytes,
+          end_byte_offset: source.bytesize,
+          excerpt: source.byteslice([limits.max_input_bytes - 40, 0].max...source.bytesize + 40)&.scrub
+        )
       end
       source
     end

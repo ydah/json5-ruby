@@ -31,6 +31,13 @@ RSpec.describe "JSON5 public API" do
     expect(JSON5.load(StringIO.new("{a: 1}"))).to eq("a" => 1)
     limits = JSON5::Limits.new(max_input_bytes: 3)
     expect { JSON5.parse("1234", limits: limits) }.to raise_error(JSON5::LimitError)
+
+    oversized_reader = Object.new
+    oversized_reader.define_singleton_method(:read) { |_size| "123456789" }
+    expect { JSON5.load(oversized_reader, limits: limits) }.to raise_error(JSON5::LimitError) { |error|
+      expect(error.code).to eq("maximum_input_size_exceeded")
+      expect(error.byte_offset).to eq(3)
+    }
   end
 
   it "rejects unknown options rather than silently ignoring them" do

@@ -21,7 +21,8 @@ module JSON5
           "input exceeds max_input_bytes",
           code: "maximum_input_size_exceeded",
           byte_offset: limits.max_input_bytes,
-          end_byte_offset: source.bytesize
+          end_byte_offset: source.bytesize,
+          excerpt: excerpt_for(source, limits.max_input_bytes)
         )
       end
 
@@ -150,6 +151,12 @@ module JSON5
         column: column,
         excerpt: excerpt_at(offset)
       )
+    end
+
+    def excerpt_for(source, byte_offset, radius: 40)
+      start_byte = [byte_offset - radius, 0].max
+      finish_byte = [byte_offset + radius, source.bytesize].min
+      source.byteslice(start_byte...finish_byte)&.dup&.force_encoding(Encoding::UTF_8)&.scrub
     end
   end
 end
