@@ -143,7 +143,7 @@ module JSON5
     private
 
     def convert_float(value)
-      result = value.to_native.to_f
+      result = value.to_f
       return -0.0 if value.raw.start_with?("-") && result.zero?
       result
     end

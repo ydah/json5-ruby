@@ -27,4 +27,19 @@ RSpec.describe "JSON5 number lexing" do
       expect(JSON5.parse("{value: 1#{space}}")) .to eq("value" => 1)
     end
   end
+
+  it "converts hexadecimal integers to binary64 without a big integer" do
+    random = Random.new(0x5EED)
+    500.times do
+      digits = Array.new(random.rand(1..80)) { random.rand(16).to_s(16) }.join
+      digits = "1#{digits[1..]}" if digits.start_with?("0")
+      source = "0x#{digits}"
+      expected = Integer(source, 16).to_f
+      expect(JSON5.parse(source, number_mode: :float)).to eq(expected), source
+      expect(JSON5.parse("-#{source}", number_mode: :float)).to eq(-expected), source
+    end
+
+    huge = "0x1" + ("0" * 100_000)
+    expect(JSON5.parse(huge, number_mode: :float)).to eq(Float::INFINITY)
+  end
 end
