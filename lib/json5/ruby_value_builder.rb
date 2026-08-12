@@ -8,17 +8,21 @@ module JSON5
 
     def initialize(number_mode: :native, string_mode: :ruby, lone_surrogate: :error,
                    duplicate_keys: :last, limits: Limits.default, diagnostics: nil,
-                   freeze_values: false, source: nil, filename: nil)
+                   warn_duplicate_keys: false, freeze_values: false, source: nil, filename: nil)
       validate_option!(VALID_NUMBER_MODES, number_mode, :number_mode)
       validate_option!(VALID_STRING_MODES, string_mode, :string_mode)
       validate_option!(%i[error replace], lone_surrogate, :lone_surrogate)
       validate_option!(VALID_DUPLICATE_POLICIES, duplicate_keys, :duplicate_keys)
+      unless warn_duplicate_keys == true || warn_duplicate_keys == false
+        raise ArgumentError, "warn_duplicate_keys must be true or false"
+      end
       @number_mode = number_mode
       @string_mode = string_mode
       @lone_surrogate = lone_surrogate
       @duplicate_keys = duplicate_keys
       @limits = limits
       @diagnostics = DiagnosticSink.build(diagnostics, filename: filename)
+      @warn_duplicate_keys = warn_duplicate_keys
       @freeze_values = freeze_values
       @source = source
       @filename = filename
@@ -97,7 +101,7 @@ module JSON5
       end
     end
 
-    def object(members)
+    def object(members, *_punctuation)
       enforce_entry_limit(members.length)
       if @duplicate_keys == :preserve
         members.each { |key, _value| @key_tokens.delete(key.object_id) }
@@ -108,6 +112,7 @@ module JSON5
       members.each do |key, value|
         token = @key_tokens.delete(key.object_id)
         if result.key?(key)
+          emit_duplicate_key_warning(token) if @warn_duplicate_keys && %i[last first].include?(@duplicate_keys)
           case @duplicate_keys
           when :first
             next
@@ -120,17 +125,21 @@ module JSON5
       @freeze_values ? deep_freeze(result) : result
     end
 
+    def member(name, _colon, value)
+      [name, value]
+    end
+
     def member_list(member)
       enforce_entry_limit(1)
       [member]
     end
 
-    def append_member(members, member)
+    def append_member(members, member, _comma = nil)
       enforce_entry_limit(members.length + 1)
       members << member
     end
 
-    def array(values)
+    def array(values, *_punctuation)
       enforce_entry_limit(values.length)
       result = values
       @freeze_values ? deep_freeze(result) : result
@@ -141,7 +150,7 @@ module JSON5
       [element]
     end
 
-    def append_element(elements, element)
+    def append_element(elements, element, _comma = nil)
       enforce_entry_limit(elements.length + 1)
       elements << element
     end
@@ -183,6 +192,17 @@ module JSON5
       @diagnostics.emit(
         code: "lone_surrogate_replaced",
         message: "lone surrogate was replaced with U+FFFD",
+        byte_offset: token&.start_byte || 0,
+        end_byte_offset: token&.end_byte || 0,
+        line: token&.line,
+        column: token&.column
+      )
+    end
+
+    def emit_duplicate_key_warning(token)
+      @diagnostics.emit(
+        code: "duplicate_key",
+        message: "duplicate object member name",
         byte_offset: token&.start_byte || 0,
         end_byte_offset: token&.end_byte || 0,
         line: token&.line,

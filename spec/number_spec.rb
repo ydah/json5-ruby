@@ -64,4 +64,11 @@ RSpec.describe "JSON5 number lexing" do
     expect(JSON5.parse("0x20000000000001", number_mode: :float)).to eq(2.0**53)
     expect(JSON5.parse("0x20000000000003", number_mode: :float)).to eq((2.0**53) + 4)
   end
+
+  it "converts hexadecimal binary64 values without regular expressions" do
+    source = File.read(File.expand_path("../lib/json5/number_value.rb", __dir__))
+
+    expect(source).not_to match(/Regexp|\.match|=~|\/\[/)
+    expect(JSON5.parse("0x20000000000003", number_mode: :float)).to eq((2.0**53) + 4)
+  end
 end

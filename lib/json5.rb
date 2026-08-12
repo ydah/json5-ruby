@@ -11,6 +11,7 @@ require_relative "json5/input"
 require_relative "json5/line_map"
 require_relative "json5/token"
 require_relative "json5/public_token_names"
+require_relative "json5/ascii_classification"
 require_relative "json5/unicode_tables"
 require_relative "json5/lexer"
 require_relative "json5/ruby_value_builder"
@@ -21,6 +22,8 @@ require_relative "json5/generated_parser"
 require_relative "json5/parser"
 
 module JSON5
+  private_constant :GeneratedParser
+
   module_function
 
   def parse(source, **options)

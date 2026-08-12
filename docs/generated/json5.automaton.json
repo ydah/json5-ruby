@@ -2,7 +2,7 @@
   "ibex_ir": "automaton",
   "schema_version": 1,
   "algorithm": "lalr1",
-  "grammar_digest": "sha256:909e79000abdfa8553f44868fb32ac96461f6e4c75f97d6ad4c2aa78f5917586",
+  "grammar_digest": "sha256:b2a526bde161a6db280ac733770e45bd258bd759b28f2fc4d76a90578048576d",
   "grammar": {
     "ibex_ir": "grammar",
     "schema_version": 1,
@@ -659,7 +659,7 @@
           19
         ],
         "action": {
-          "code": " result = @builder.object([]) ",
+          "code": " result = @builder.object([], val[0], val[1]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 21,
@@ -694,7 +694,7 @@
           19
         ],
         "action": {
-          "code": " result = @builder.object(val[1]) ",
+          "code": " result = @builder.object(val[1], val[0], val[2]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 22,
@@ -730,7 +730,7 @@
           19
         ],
         "action": {
-          "code": " result = @builder.object(val[1]) ",
+          "code": " result = @builder.object(val[1], val[0], val[3], val[2]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 23,
@@ -798,7 +798,7 @@
           14
         ],
         "action": {
-          "code": " result = @builder.append_member(val[0], val[2]) ",
+          "code": " result = @builder.append_member(val[0], val[2], val[1]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 27,
@@ -833,7 +833,7 @@
           11
         ],
         "action": {
-          "code": " result = [val[0], val[2]] ",
+          "code": " result = @builder.member(val[0], val[1], val[2]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 30,
@@ -1098,7 +1098,7 @@
           23
         ],
         "action": {
-          "code": " result = @builder.array([]) ",
+          "code": " result = @builder.array([], val[0], val[1]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 42,
@@ -1133,7 +1133,7 @@
           23
         ],
         "action": {
-          "code": " result = @builder.array(val[1]) ",
+          "code": " result = @builder.array(val[1], val[0], val[2]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 43,
@@ -1169,7 +1169,7 @@
           23
         ],
         "action": {
-          "code": " result = @builder.array(val[1]) ",
+          "code": " result = @builder.array(val[1], val[0], val[3], val[2]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 44,
@@ -1237,7 +1237,7 @@
           11
         ],
         "action": {
-          "code": " result = @builder.append_element(val[0], val[2]) ",
+          "code": " result = @builder.append_element(val[0], val[2], val[1]) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 48,
@@ -1266,7 +1266,7 @@
     ],
     "user_code": {
       "header": "",
-      "inner": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+      "inner": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.kind.is_a?(String) ? token : token.value]\nend\n",
       "footer": ""
     },
     "conversions": {},
@@ -1274,7 +1274,7 @@
     "user_code_chunks": {
       "inner": [
         {
-          "code": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+          "code": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  @builder.observe_token(token)\n  return false if token.kind == :EOF\n\n  [token.kind, token.kind.is_a?(String) ? token : token.value]\nend\n",
           "loc": {
             "file": "grammar/json5.y",
             "line": 51,

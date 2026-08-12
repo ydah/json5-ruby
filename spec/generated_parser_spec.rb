@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe JSON5::GeneratedParser do
+RSpec.describe JSON5.const_get(:GeneratedParser, false) do
   class TokenArrayLexer
     def initialize(tokens)
       @tokens = tokens.each_with_index.map do |(kind, value), index|

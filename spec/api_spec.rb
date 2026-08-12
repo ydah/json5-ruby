@@ -11,6 +11,24 @@ RSpec.describe "JSON5 public API" do
     expect(preserved.members.map(&:value)).to eq([1, 2, 3])
   end
 
+  it "optionally diagnoses discarded duplicate keys" do
+    %i[last first].each do |policy|
+      diagnostics = []
+      JSON5.parse(
+        "{a: 1, a: 2}",
+        duplicate_keys: policy,
+        warn_duplicate_keys: true,
+        diagnostics: diagnostics
+      )
+      expect(diagnostics.map(&:code)).to eq(["duplicate_key"])
+      expect([diagnostics.first.byte_offset, diagnostics.first.end_byte_offset]).to eq([7, 8])
+    end
+
+    diagnostics = []
+    JSON5.parse("{a: 1, a: 2}", duplicate_keys: :last, diagnostics: diagnostics)
+    expect(diagnostics).to be_empty
+  end
+
   it "supports exact string and lexeme modes" do
     value = JSON5.parse("'\\uD800'", string_mode: :code_units)
     expect(value).to be_a(JSON5::ECMAString)
@@ -68,6 +86,18 @@ RSpec.describe "JSON5 public API" do
     }
   end
 
+  it "keeps IO encoding and limit locations independent of read strategy" do
+    invalid_ascii = "\xC2\xA0null".b.force_encoding(Encoding::US_ASCII)
+    [JSON5::Limits.default, JSON5::Limits.unbounded].each do |limits|
+      expect { JSON5.load(StringIO.new(invalid_ascii), limits: limits) }
+        .to raise_error(JSON5::EncodingError) { |error| expect(error.code).to eq("invalid_encoding") }
+    end
+
+    limits = JSON5::Limits.new(max_input_bytes: 1)
+    expect { JSON5.load(StringIO.new("é"), limits: limits) }
+      .to raise_error(JSON5::LimitError) { |error| expect([error.line, error.column]).to eq([1, 1]) }
+  end
+
   it "rejects unknown options rather than silently ignoring them" do
     expect { JSON5.parse("null", typo: true) }.to raise_error(ArgumentError)
   end
@@ -85,6 +115,8 @@ RSpec.describe "JSON5 public API" do
       .to raise_error(ArgumentError, /unknown options: preserve_trivia/)
     expect { JSON5.parse("1", freeze: "yes") }
       .to raise_error(ArgumentError, /freeze must be/)
+    expect { JSON5.parse("1", warn_duplicate_keys: "yes") }
+      .to raise_error(ArgumentError, /warn_duplicate_keys must be/)
 
     reader = Object.new
     reads = 0

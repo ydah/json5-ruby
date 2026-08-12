@@ -117,6 +117,11 @@ module JSON5
       count.times { consume_byte }
     end
 
+    def consume_ascii_bytes(count)
+      @index += count
+      @column += count
+    end
+
     def peek_codepoint
       return [nil, 0] if eof?
       byte = peek_byte

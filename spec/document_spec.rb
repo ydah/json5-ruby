@@ -75,6 +75,42 @@ RSpec.describe JSON5::Document do
     expect(document.root.members.map { |member| member.value.raw }).to eq(%w[1 2])
   end
 
+  it "uses the generated grammar without recursive-descent stack growth" do
+    source = "[" * 5_000 + "0" + "]" * 5_000
+    document = JSON5.parse_document(source, limits: JSON5::Limits.unbounded, preserve_trivia: false)
+
+    node = document.root
+    5_000.times { node = node.elements.fetch(0) }
+    expect(node.raw).to eq("0")
+  end
+
+  it "exposes the documented identifier and number schema" do
+    document = JSON5.parse_document("{abc: 1, n: 1.0, h: 0x1, i: Infinity, z: NaN}")
+    members = document.root.members
+
+    expect(members.first.name.decoded_code_units).to eq(members.first.name.code_units)
+    expect(members.map { |member| member.value.classification })
+      .to eq(%i[decimal decimal hex infinity nan])
+  end
+
+  it "reports the same generated-grammar error vocabulary as value mode" do
+    ["{a:}", "[1,,2]", "1 2"].each do |source|
+      value_error = begin
+        JSON5.parse(source)
+      rescue JSON5::ParseError => error
+        error
+      end
+      document_error = begin
+        JSON5.parse_document(source)
+      rescue JSON5::ParseError => error
+        error
+      end
+
+      expect([document_error.code, document_error.unexpected, document_error.expected])
+        .to eq([value_error.code, value_error.unexpected, value_error.expected]), source
+    end
+  end
+
   it "retains trivia around member punctuation and container closings" do
     source = "{a /* before-colon */ : 1 /* after-value */, /* before-member */ b: 2, /* before-close */} /* trailing */"
     document = JSON5.parse_document(source)

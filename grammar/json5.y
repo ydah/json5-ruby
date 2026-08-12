@@ -18,16 +18,16 @@ rule
     | NAN { result = @builder.number(val[0]) }
 
   object
-    : '{' '}' { result = @builder.object([]) }
-    | '{' members '}' { result = @builder.object(val[1]) }
-    | '{' members ',' '}' { result = @builder.object(val[1]) }
+    : '{' '}' { result = @builder.object([], val[0], val[1]) }
+    | '{' members '}' { result = @builder.object(val[1], val[0], val[2]) }
+    | '{' members ',' '}' { result = @builder.object(val[1], val[0], val[3], val[2]) }
 
   members
     : member { result = @builder.member_list(val[0]) }
-    | members ',' member { result = @builder.append_member(val[0], val[2]) }
+    | members ',' member { result = @builder.append_member(val[0], val[2], val[1]) }
 
   member
-    : member_name ':' value { result = [val[0], val[2]] }
+    : member_name ':' value { result = @builder.member(val[0], val[1], val[2]) }
 
   member_name
     : STRING { result = @builder.member_name(val[0]) }
@@ -39,13 +39,13 @@ rule
     | NAN { result = @builder.member_name(val[0]) }
 
   array
-    : '[' ']' { result = @builder.array([]) }
-    | '[' elements ']' { result = @builder.array(val[1]) }
-    | '[' elements ',' ']' { result = @builder.array(val[1]) }
+    : '[' ']' { result = @builder.array([], val[0], val[1]) }
+    | '[' elements ']' { result = @builder.array(val[1], val[0], val[2]) }
+    | '[' elements ',' ']' { result = @builder.array(val[1], val[0], val[3], val[2]) }
 
   elements
     : value { result = @builder.element_list(val[0]) }
-    | elements ',' value { result = @builder.append_element(val[0], val[2]) }
+    | elements ',' value { result = @builder.append_element(val[0], val[2], val[1]) }
 end
 ---- inner
 def initialize(lexer, builder)
@@ -63,6 +63,6 @@ def next_token
   @builder.observe_token(token)
   return false if token.kind == :EOF
 
-  [token.kind, token.value]
+  [token.kind, token.kind.is_a?(String) ? token : token.value]
 end
 ---- footer

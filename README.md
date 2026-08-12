@@ -38,6 +38,9 @@ policy is not appropriate. Lone surrogates in values require code-unit mode or
 member names as `JSON5::ECMAString` keys because Ruby UTF-8 strings cannot
 represent them losslessly.
 
+Set `warn_duplicate_keys: true` to emit `duplicate_key` diagnostics for
+duplicates discarded by the `:last` or `:first` policies.
+
 ```ruby
 document = JSON5.parse_document("{ /* keep me */ answer: 0x2a, }")
 document.root.raw

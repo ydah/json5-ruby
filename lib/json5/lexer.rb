@@ -28,8 +28,18 @@ module JSON5
       0x3a => ":",
       0x2c => ","
     }.freeze
-    HEX_DIGITS = "0123456789abcdefABCDEF".freeze
-    DECIMAL_DIGITS = "0123456789".freeze
+    ASCII = ASCIIClassification::TABLE
+    ASCII_WHITESPACE = ASCIIClassification::WHITESPACE
+    ASCII_DIGIT = ASCIIClassification::DIGIT
+    ASCII_HEX_DIGIT = ASCIIClassification::HEX_DIGIT
+    ASCII_IDENTIFIER_START = ASCIIClassification::IDENTIFIER_START
+    ASCII_IDENTIFIER_PART = ASCIIClassification::IDENTIFIER_PART
+    ASCII_QUOTE = ASCIIClassification::QUOTE
+    ASCII_PUNCTUATOR = ASCIIClassification::PUNCTUATOR
+    ASCII_SLASH = ASCIIClassification::SLASH
+    ASCII_BACKSLASH = ASCIIClassification::BACKSLASH
+    ASCII_LINE_TERMINATOR = ASCIIClassification::LINE_TERMINATOR
+    ASCII_STRING_STOP = ASCII_BACKSLASH | ASCII_LINE_TERMINATOR
     EMPTY_TRIVIA = [].freeze
 
     attr_reader :input, :last_token, :nesting_depth,
@@ -60,10 +70,11 @@ module JSON5
     def scan_token
       return [:EOF, nil] if input.eof?
       byte = input.peek_byte
-      return [PUNCTUATORS.fetch(byte), consume_punctuation] if PUNCTUATORS.key?(byte)
-      return [:STRING, scan_string] if byte == 0x22 || byte == 0x27
+      flags = ASCII.fetch(byte)
+      return [PUNCTUATORS.fetch(byte), consume_punctuation] unless (flags & ASCII_PUNCTUATOR).zero?
+      return [:STRING, scan_string] unless (flags & ASCII_QUOTE).zero?
       return [:NUMBER, scan_number] if number_start?(byte)
-      return scan_identifier if identifier_start_byte?(byte) || byte == 0x5c
+      return scan_identifier if identifier_start_byte?(byte) || !(flags & ASCII_BACKSLASH).zero?
 
       raise_error("unexpected_character", "unexpected character", input.mark, LexError)
     end
@@ -120,24 +131,28 @@ module JSON5
           record_trivia(:whitespace, start)
           next
         end
-        if input.peek_byte == 0x2f && input.peek_byte(1) == 0x2f
-          scan_line_comment(start)
-          next
-        end
-        if input.peek_byte == 0x2f && input.peek_byte(1) == 0x2a
-          scan_block_comment(start)
-          next
+        unless (ascii_flags(input.peek_byte) & ASCII_SLASH).zero?
+          if input.peek_byte(1) == 0x2f
+            scan_line_comment(start)
+            next
+          end
+          if input.peek_byte(1) == 0x2a
+            scan_block_comment(start)
+            next
+          end
         end
         break
       end
     end
 
     def whitespace?
+      byte = input.peek_byte
+      return false unless byte
+      return !(ASCII.fetch(byte) & ASCII_WHITESPACE).zero? if byte < 0x80
+
       codepoint, = input.peek_codepoint
-      return false unless codepoint
-      codepoint == 0x09 || codepoint == 0x0a || codepoint == 0x0b || codepoint == 0x0c ||
-        codepoint == 0x0d || codepoint == 0x20 || codepoint == 0xa0 || codepoint == 0x2028 ||
-        codepoint == 0x2029 || codepoint == 0xfeff || UnicodeTables.space_separator?(codepoint)
+      codepoint == 0xa0 || codepoint == 0x2028 || codepoint == 0x2029 || codepoint == 0xfeff ||
+        UnicodeTables.space_separator?(codepoint)
     end
 
     def scan_line_comment(start)
@@ -224,41 +239,57 @@ module JSON5
         raise_error("invalid_identifier_escape", "IdentifierName escape must use \\uHHHH", start, LexError)
       end
       input.consume_byte
-      digits = 4.times.map do
+      value = 0
+      4.times do
         byte = input.peek_byte
-        unless byte && HEX_DIGITS.include?(byte.chr)
+        unless hex_digit_byte?(byte)
           raise_error("invalid_identifier_escape", "IdentifierName escape requires four hex digits", start, LexError)
         end
         input.consume_byte
-        byte.chr
+        value = (value << 4) | hex_digit_value(byte)
       end
-      digits.join.to_i(16)
+      value
     end
 
     def identifier_continuation?
       return false if input.eof?
       return true if input.peek_byte == 0x5c
+      byte = input.peek_byte
+      return !(ASCII.fetch(byte) & ASCII_IDENTIFIER_PART).zero? if byte < 0x80
+
       codepoint, = input.peek_codepoint
       identifier_part_codepoint?(codepoint)
     end
 
     def identifier_start_byte?(byte)
-      byte == 0x24 || byte == 0x5f || byte.between?(0x41, 0x5a) || byte.between?(0x61, 0x7a) || byte >= 0x80
+      byte >= 0x80 || !(ASCII.fetch(byte) & ASCII_IDENTIFIER_START).zero?
     end
 
     def identifier_start_codepoint?(codepoint)
-      codepoint && (codepoint == 0x24 || codepoint == 0x5f || codepoint.between?(0x41, 0x5a) ||
-        codepoint.between?(0x61, 0x7a) || UnicodeTables.identifier_start?(codepoint))
+      return false unless codepoint
+      return !(ASCII.fetch(codepoint) & ASCII_IDENTIFIER_START).zero? if codepoint < 0x80
+
+      UnicodeTables.identifier_start?(codepoint)
     end
 
     def identifier_part_codepoint?(codepoint)
-      codepoint && (codepoint.between?(0x30, 0x39) || identifier_start_codepoint?(codepoint) ||
-        UnicodeTables.identifier_part?(codepoint))
+      return false unless codepoint
+      return !(ASCII.fetch(codepoint) & ASCII_IDENTIFIER_PART).zero? if codepoint < 0x80
+
+      UnicodeTables.identifier_part?(codepoint)
     end
 
     def scan_string
       quote = input.consume_byte
-      units = []
+      content_start = input.index
+      stop = ascii_string_stop(content_start, quote)
+      units = consume_ascii_string_prefix(content_start, stop)
+
+      if input.peek_byte == quote
+        input.consume_byte
+        return ECMAString.new(units)
+      end
+
       loop do
         raise_error("unterminated_string", "unterminated string", input.mark, LexError) if input.eof?
         codepoint, = input.peek_codepoint
@@ -288,6 +319,27 @@ module JSON5
         append_codepoint(units, codepoint)
         enforce_string_limit(units)
       end
+    end
+
+    def ascii_string_stop(start, quote)
+      index = start
+      while (byte = input.source.getbyte(index))
+        return index if byte >= 0x80 || byte == quote || !(ASCII.fetch(byte) & ASCII_STRING_STOP).zero?
+        index += 1
+      end
+      index
+    end
+
+    def consume_ascii_string_prefix(start, finish)
+      length = finish - start
+      limit = @limits.max_string_code_units
+      if limit && length > limit
+        input.consume_ascii_bytes(limit + 1)
+        raise_string_limit
+      end
+
+      input.consume_ascii_bytes(length)
+      input.source.byteslice(start, length).bytes
     end
 
     def scan_escape(units)
@@ -323,15 +375,16 @@ module JSON5
 
     def read_hex_escape(length, start, marker)
       input.consume_byte
-      digits = length.times.map do
+      value = 0
+      length.times do
         byte = input.peek_byte
-        unless byte && HEX_DIGITS.include?(byte.chr)
+        unless hex_digit_byte?(byte)
           raise_error("invalid_escape", "\\#{marker} escape requires #{length} hex digits", start, LexError)
         end
         input.consume_byte
-        byte.chr
+        value = (value << 4) | hex_digit_value(byte)
       end
-      digits.join.to_i(16)
+      value
     end
 
     def append_codepoint(units, codepoint)
@@ -346,6 +399,10 @@ module JSON5
 
     def enforce_string_limit(units)
       return unless @limits.max_string_code_units && units.length > @limits.max_string_code_units
+      raise_string_limit
+    end
+
+    def raise_string_limit
       raise_error("maximum_string_size_exceeded", "string exceeds max_string_code_units", input.mark, LimitError)
     end
 
@@ -487,11 +544,22 @@ module JSON5
     end
 
     def decimal_digit_byte?(byte)
-      byte && byte.between?(0x30, 0x39)
+      !(ascii_flags(byte) & ASCII_DIGIT).zero?
     end
 
     def hex_digit_byte?(byte)
-      byte && ((byte.between?(0x30, 0x39)) || byte.between?(0x41, 0x46) || byte.between?(0x61, 0x66))
+      !(ascii_flags(byte) & ASCII_HEX_DIGIT).zero?
+    end
+
+    def hex_digit_value(byte)
+      return byte - 0x30 if byte <= 0x39
+      return byte - 0x37 if byte <= 0x46
+
+      byte - 0x57
+    end
+
+    def ascii_flags(byte)
+      byte && byte < ASCII.length ? ASCII.fetch(byte) : 0
     end
 
     def raise_error(code, message, position, klass)

@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
 RSpec.describe JSON5::Lexer do
+  it "uses a frozen complete ASCII classification table" do
+    table = JSON5::ASCIIClassification::TABLE
+
+    expect(table.length).to eq(256)
+    expect(table).to be_frozen
+    expect(table).to all(be_a(Integer))
+    expect(table.fetch(?a.ord) & JSON5::ASCIIClassification::IDENTIFIER_START).not_to eq(0)
+    expect(table.fetch(?0.ord) & JSON5::ASCIIClassification::IDENTIFIER_START).to eq(0)
+  end
+
   def tokens(source, **options)
     lexer = described_class.new(JSON5::Input.new(source, limits: options.fetch(:limits, JSON5::Limits.default)), **options)
     result = []
@@ -48,6 +58,21 @@ RSpec.describe JSON5::Lexer do
       source = "'a\\#{terminator}b'"
       expect(tokens(source).first.value.to_utf8).to eq("ab"), terminator.dump
     end
+  end
+
+  it "bulk-consumes unescaped ASCII string prefixes without codepoint decoding" do
+    source = %q{"abcdefghijklmnopqrstuvwxyz"}
+    input = JSON5::Input.new(source, limits: JSON5::Limits.unbounded)
+    lexer = described_class.new(input, limits: JSON5::Limits.unbounded)
+
+    expect(input).not_to receive(:consume_codepoint)
+    expect(lexer.next_token.value.to_utf8).to eq("abcdefghijklmnopqrstuvwxyz")
+  end
+
+  it "preserves limits and slow-path decoding after an ASCII prefix" do
+    expect { tokens(%q{"abcdef"}, limits: JSON5::Limits.new(max_string_code_units: 5)) }
+      .to raise_error(JSON5::LimitError) { |error| expect(error.byte_offset).to eq(7) }
+    expect(tokens(%q{"ascii\né"}).first.value.to_utf8).to eq("ascii\né")
   end
 
   it "warns for unescaped Unicode separators in strings" do

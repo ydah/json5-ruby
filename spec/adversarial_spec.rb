@@ -75,7 +75,7 @@ RSpec.describe "JSON5 safety boundaries" do
     builder = JSON5::RubyValueBuilder.new(limits: JSON5::Limits.unbounded)
     lexer = JSON5::Lexer.new(input, limits: JSON5::Limits.unbounded)
 
-    JSON5::GeneratedParser.new(lexer, builder).parse_tokens
+    JSON5.const_get(:GeneratedParser, false).new(lexer, builder).parse_tokens
 
     expect(builder.instance_variable_get(:@value_tokens)).to be_empty
   end
@@ -162,6 +162,10 @@ RSpec.describe "JSON5 safety boundaries" do
     value = JSON5.parse("{#{name}: 1}")
     expect(value.keys).to eq([name])
     expect(value.keys.first).to be_a(String)
+  end
+
+  it "keeps the generated parser implementation private" do
+    expect { JSON5::GeneratedParser }.to raise_error(NameError, /private constant/)
   end
 
   it "keeps diagnostics when a document callback is supplied" do

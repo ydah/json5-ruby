@@ -45,10 +45,11 @@ module JSON5
   end
 
   class IdentifierNameNode < Node
-    attr_reader :code_units
+    attr_reader :code_units, :decoded_code_units
 
     def initialize(code_units:, **attributes)
       @code_units = code_units
+      @decoded_code_units = code_units
       super(type: :identifier_name, **attributes)
     end
   end

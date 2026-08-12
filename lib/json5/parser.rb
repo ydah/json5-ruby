@@ -11,6 +11,7 @@ module JSON5
       limits: Limits.default,
       filename: nil,
       freeze: false,
+      warn_duplicate_keys: false,
       preserve_trivia: true,
       borrow_source: false
     }.freeze
@@ -29,7 +30,6 @@ module JSON5
       validate_parse_options!(options)
       limits = options.fetch(:limits, Limits.default)
       source = read_source(io, limits, filename: options.fetch(:filename, nil))
-      source = source.dup.force_encoding(Encoding::UTF_8) if source.encoding == Encoding::ASCII_8BIT
       parse(source, **options)
     end
 
@@ -75,16 +75,18 @@ module JSON5
     end
 
     def self.read_source(io, limits, filename: nil)
-      allow_binary_chunks = io.respond_to?(:external_encoding) &&
-        [Encoding::UTF_8, Encoding::US_ASCII].include?(io.external_encoding)
+      external_encoding = io.external_encoding if io.respond_to?(:external_encoding)
+      external_encoding = nil unless [Encoding::UTF_8, Encoding::US_ASCII].include?(external_encoding)
+      allow_binary_chunks = !external_encoding.nil?
       unless limits.max_input_bytes
         source = io.read
         validate_read_chunk!(source, filename: filename, byte_offset: 0, preceding: nil,
                              allow_binary: allow_binary_chunks)
-        return source
+        return normalize_read_encoding(source, external_encoding)
       end
 
       source = String.new(encoding: Encoding::BINARY)
+      source_encoding = external_encoding
       chunk_size = [limits.max_input_bytes + 1, 16 * 1024].min
       while source.bytesize <= limits.max_input_bytes
         chunk = io.read(chunk_size)
@@ -92,11 +94,12 @@ module JSON5
         validate_read_chunk!(chunk, filename: filename, byte_offset: source.bytesize, preceding: source,
                              allow_binary: allow_binary_chunks)
         break if chunk.empty?
+        source_encoding = merged_read_encoding(source_encoding, chunk.encoding)
         remaining = limits.max_input_bytes + 1 - source.bytesize
         if chunk.bytesize >= remaining
-          boundary = source.bytesize
-          prefix = source + chunk.b.byteslice(0, [limits.max_input_bytes - boundary, 0].max).to_s
-          line, column = Input.position_for(prefix, limits.max_input_bytes)
+          position_bytes = source + chunk.b.byteslice(0, remaining + 3).to_s
+          position_bytes.force_encoding(source_encoding || Encoding::UTF_8)
+          line, column = Input.position_for(position_bytes, limits.max_input_bytes)
           raise LimitError.new(
             "input exceeds max_input_bytes",
             code: "maximum_input_size_exceeded",
@@ -110,7 +113,20 @@ module JSON5
         end
         source << chunk.b
       end
-      source
+      source.force_encoding(source_encoding || Encoding::UTF_8)
+    end
+
+    def self.normalize_read_encoding(source, external_encoding)
+      return source unless source.encoding == Encoding::ASCII_8BIT && external_encoding
+
+      source.dup.force_encoding(external_encoding)
+    end
+
+    def self.merged_read_encoding(current, chunk_encoding)
+      return current if chunk_encoding == Encoding::ASCII_8BIT
+      return Encoding::UTF_8 if current == Encoding::UTF_8 || chunk_encoding == Encoding::UTF_8
+
+      current || chunk_encoding
     end
 
     def self.validate_read_chunk!(chunk, filename:, byte_offset:, preceding:, allow_binary: false)
@@ -136,6 +152,7 @@ module JSON5
       validate_limits_option!(merged.fetch(:limits))
       validate_diagnostics_option!(merged.fetch(:diagnostics))
       validate_boolean_option!(merged.fetch(:freeze), :freeze)
+      validate_boolean_option!(merged.fetch(:warn_duplicate_keys), :warn_duplicate_keys)
       validate_enum_option!(RubyValueBuilder::VALID_DUPLICATE_POLICIES, merged.fetch(:duplicate_keys), :duplicate_keys)
       validate_enum_option!(RubyValueBuilder::VALID_NUMBER_MODES, merged.fetch(:number_mode), :number_mode)
       validate_enum_option!(RubyValueBuilder::VALID_STRING_MODES, merged.fetch(:string_mode), :string_mode)
@@ -174,6 +191,7 @@ module JSON5
         duplicate_keys: @options.fetch(:duplicate_keys),
         limits: @options.fetch(:limits),
         diagnostics: @options.fetch(:diagnostics),
+        warn_duplicate_keys: @options.fetch(:warn_duplicate_keys),
         freeze_values: @options.fetch(:freeze),
         source: @input.source,
         filename: @options.fetch(:filename)

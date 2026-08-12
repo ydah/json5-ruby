@@ -2,6 +2,9 @@
 
 module JSON5
   class DocumentParser
+    MemberParts = Struct.new(:name, :value, :colon, :comma)
+    ElementParts = Struct.new(:elements, :commas)
+
     def initialize(source, limits:, diagnostics:, filename:, preserve_trivia: true, collected_diagnostics: [])
       @source = source
       @limits = limits
@@ -15,157 +18,134 @@ module JSON5
       )
       @filename = filename
       @diagnostics = collected_diagnostics
-      @current = nil
+      @value_tokens = {}
+      @eof_token = nil
     end
 
     def parse
-      root = parse_value
-      eof = advance
-      trailing = eof.leading_trivia
-      unless eof.kind == :EOF
-        fail_parse("trailing_tokens", "multiple top-level values are not allowed", eof)
+      root = GeneratedParser.new(@lexer, self).parse_tokens
+      Document.new(
+        source: @source,
+        root: root,
+        diagnostics: @diagnostics,
+        trailing_trivia: @eof_token&.leading_trivia || []
+      )
+    rescue JSON5::Error => error
+      raise enrich_error(error)
+    rescue Ibex::Runtime::ParseError => error
+      raise enrich_error(translate_parse_error(error))
+    end
+
+    def observe_token(token)
+      @last_token = token
+      @value_tokens[token.value.object_id] = token if token.value
+      @eof_token = token if token.kind == :EOF
+    end
+
+    def string(value)
+      scalar_string(take_value_token(value))
+    end
+
+    def number(value)
+      scalar_number(take_value_token(value))
+    end
+
+    def literal(value, result)
+      scalar_literal(take_value_token(value), result)
+    end
+
+    def member_name(value)
+      token = take_value_token(value)
+      return scalar_string(token) if token.kind == :STRING
+
+      code_units = if value.is_a?(ECMAString)
+                     value
+                   else
+                     ECMAString.new(value.raw.each_codepoint.to_a)
+                   end
+      IdentifierNameNode.new(
+        code_units: code_units,
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def member(name, colon, value)
+      MemberParts.new(name, value, colon, nil)
+    end
+
+    def object(members, open, close, trailing_comma = nil)
+      members.last.comma = trailing_comma if trailing_comma && !members.empty?
+      nodes = members.map do |parts|
+        MemberNode.new(
+          name: parts.name,
+          value: parts.value,
+          colon_start_byte: parts.colon.start_byte,
+          colon_end_byte: parts.colon.end_byte,
+          source: @source,
+          start_byte: parts.name.start_byte,
+          end_byte: parts.value.end_byte,
+          trailing_trivia: parts.comma ? parts.comma.leading_trivia : [],
+          colon_leading_trivia: parts.colon.leading_trivia
+        )
       end
-      Document.new(source: @source, root: root, diagnostics: @diagnostics, trailing_trivia: trailing)
+      ObjectNode.new(
+        members: nodes,
+        source: @source,
+        start_byte: open.start_byte,
+        end_byte: close.end_byte,
+        leading_trivia: open.leading_trivia,
+        trailing_trivia: close.leading_trivia
+      )
+    end
+
+    def array(parts, open, close, trailing_comma = nil)
+      element_parts = parts.is_a?(ElementParts) ? parts : ElementParts.new(parts, [])
+      element_parts.commas << trailing_comma if trailing_comma
+      trailing = element_parts.elements.each_index.map do |index|
+        comma = element_parts.commas[index]
+        comma ? comma.leading_trivia : []
+      end
+      ArrayNode.new(
+        elements: element_parts.elements,
+        element_trailing_trivia: trailing,
+        source: @source,
+        start_byte: open.start_byte,
+        end_byte: close.end_byte,
+        leading_trivia: open.leading_trivia,
+        trailing_trivia: close.leading_trivia
+      )
+    end
+
+    def member_list(member)
+      enforce_entry_limit(1)
+      [member]
+    end
+
+    def append_member(members, member, comma)
+      enforce_entry_limit(members.length + 1)
+      members.last.comma = comma
+      members << member
+    end
+
+    def element_list(element)
+      enforce_entry_limit(1)
+      ElementParts.new([element], [])
+    end
+
+    def append_element(parts, element, comma)
+      enforce_entry_limit(parts.elements.length + 1)
+      parts.commas << comma
+      parts.elements << element
+      parts
     end
 
     private
 
-    def parse_value
-      token = advance
-      case token.kind
-      when "{" then parse_object(token)
-      when "[" then parse_array(token)
-      when :STRING then scalar_string(token)
-      when :NUMBER, :INFINITY, :NAN then scalar_number(token)
-      when :TRUE then scalar_literal(token, true)
-      when :FALSE then scalar_literal(token, false)
-      when :NULL then scalar_literal(token, nil)
-      else
-        fail_parse("unexpected_token", "expected a JSON5 value", token)
-      end
-    end
-
-    def parse_object(open)
-      members = []
-      trailing_trivia = []
-      close = advance
-      unless close.kind == "}"
-        @current = close
-        loop do
-          name = parse_member_name
-          colon = advance
-          fail_parse("unexpected_token", "expected ':' after object member name", colon) unless colon.kind == ":"
-          value = parse_value
-          enforce_entry_limit(members.length + 1)
-          separator = advance
-          member_trailing_trivia = separator.kind == "," ? separator.leading_trivia : []
-          members << MemberNode.new(
-            name: name,
-            value: value,
-            colon_start_byte: colon.start_byte,
-            colon_end_byte: colon.end_byte,
-            source: @source,
-            start_byte: name.start_byte,
-            end_byte: value.end_byte,
-            trailing_trivia: member_trailing_trivia,
-            colon_leading_trivia: colon.leading_trivia
-          )
-          if separator.kind == "}"
-            close = separator
-            trailing_trivia = close.leading_trivia
-            break
-          end
-          fail_parse("unexpected_token", "expected ',' or '}' in object", separator) unless separator.kind == ","
-          if peek.kind == "}"
-            close = advance
-            trailing_trivia = close.leading_trivia
-            break
-          end
-        end
-      else
-        trailing_trivia = close.leading_trivia
-      end
-      ObjectNode.new(
-        members: members,
-        source: @source,
-        start_byte: open.start_byte,
-        end_byte: close.end_byte,
-        leading_trivia: open.leading_trivia,
-        trailing_trivia: trailing_trivia
-      )
-    end
-
-    def parse_array(open)
-      elements = []
-      element_trailing_trivia = []
-      trailing_trivia = []
-      close = advance
-      unless close.kind == "]"
-        @current = close
-        loop do
-          element = parse_value
-          enforce_entry_limit(elements.length + 1)
-          elements << element
-          separator = advance
-          element_trailing_trivia << (separator.kind == "," ? separator.leading_trivia : [])
-          if separator.kind == "]"
-            close = separator
-            trailing_trivia = close.leading_trivia
-            break
-          end
-          fail_parse("unexpected_token", "expected ',' or ']' in array", separator) unless separator.kind == ","
-          if peek.kind == "]"
-            close = advance
-            trailing_trivia = close.leading_trivia
-            break
-          end
-        end
-      else
-        trailing_trivia = close.leading_trivia
-      end
-      ArrayNode.new(
-        elements: elements,
-        element_trailing_trivia: element_trailing_trivia,
-        source: @source,
-        start_byte: open.start_byte,
-        end_byte: close.end_byte,
-        leading_trivia: open.leading_trivia,
-        trailing_trivia: trailing_trivia
-      )
-    end
-
-    def parse_member_name
-      token = advance
-      case token.kind
-      when :STRING
-        scalar_string(token)
-      when :IDENTIFIER_NAME
-        IdentifierNameNode.new(
-          code_units: token.value,
-          source: @source,
-          start_byte: token.start_byte,
-          end_byte: token.end_byte,
-          leading_trivia: token.leading_trivia
-        )
-      when :TRUE, :FALSE, :NULL
-        IdentifierNameNode.new(
-          code_units: token.value,
-          source: @source,
-          start_byte: token.start_byte,
-          end_byte: token.end_byte,
-          leading_trivia: token.leading_trivia
-        )
-      when :INFINITY, :NAN
-        IdentifierNameNode.new(
-          code_units: ECMAString.new(token.value.raw.each_codepoint.to_a),
-          source: @source,
-          start_byte: token.start_byte,
-          end_byte: token.end_byte,
-          leading_trivia: token.leading_trivia
-        )
-      else
-        fail_parse("unexpected_token", "expected an object member name", token)
-      end
+    def take_value_token(value)
+      @value_tokens.delete(value.object_id) || raise("missing scalar token")
     end
 
     def scalar_string(token)
@@ -173,6 +153,30 @@ module JSON5
         code_units: token.value,
         quote: @source.getbyte(token.start_byte),
         escape_spans: string_escape_spans(token),
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def scalar_number(token)
+      value = token.value.is_a?(NumberValue) ? token.value : NumberValue.new(token.value)
+      classification = %i[integer float].include?(value.kind) ? :decimal : value.kind
+      NumberNode.new(
+        classification: classification,
+        sign: value.raw.start_with?("-") ? :- : value.raw.start_with?("+") ? :+ : nil,
+        lexeme: token.raw,
+        source: @source,
+        start_byte: token.start_byte,
+        end_byte: token.end_byte,
+        leading_trivia: token.leading_trivia
+      )
+    end
+
+    def scalar_literal(token, value)
+      LiteralNode.new(
+        value: value,
         source: @source,
         start_byte: token.start_byte,
         end_byte: token.end_byte,
@@ -214,56 +218,10 @@ module JSON5
       4
     end
 
-    def scalar_number(token)
-      value = token.value.is_a?(NumberValue) ? token.value : NumberValue.new(token.value)
-      NumberNode.new(
-        classification: value.kind,
-        sign: value.raw.start_with?("-") ? :- : value.raw.start_with?("+") ? :+ : nil,
-        lexeme: token.raw,
-        source: @source,
-        start_byte: token.start_byte,
-        end_byte: token.end_byte,
-        leading_trivia: token.leading_trivia
-      )
-    end
-
-    def scalar_literal(token, value)
-      LiteralNode.new(
-        value: value,
-        source: @source,
-        start_byte: token.start_byte,
-        end_byte: token.end_byte,
-        leading_trivia: token.leading_trivia
-      )
-    end
-
-    def advance
-      token = @current || @lexer.next_token
-      @current = nil
-      token
-    end
-
-    def peek
-      @current ||= @lexer.next_token
-    end
-
-    def fail_parse(code, message, token)
-      raise ParseError.new(
-        message,
-        code: code,
-        filename: @filename,
-        byte_offset: token.start_byte,
-        end_byte_offset: token.end_byte,
-        line: token.line,
-        column: token.column,
-        unexpected: PublicTokenNames.name(token.kind),
-        excerpt: @input.excerpt_at(token.start_byte)
-      )
-    end
-
     def enforce_entry_limit(count)
       return unless @limits.max_container_entries && count > @limits.max_container_entries
-      token = @lexer.last_token || @current
+
+      token = @last_token
       offset = token&.start_byte || @input.index
       raise LimitError.new(
         "container exceeds max_container_entries",
@@ -274,6 +232,56 @@ module JSON5
         line: token&.line || @input.line,
         column: token&.column || @input.column,
         excerpt: @input.excerpt_at(offset)
+      )
+    end
+
+    def translate_parse_error(error)
+      internal_expected = error.respond_to?(:expected_tokens) ? contextual_expected(error.expected_tokens) : nil
+      internal_unexpected = error.respond_to?(:token_name) ? error.token_name : nil
+      trailing_tokens = internal_unexpected != "$eof" && internal_expected&.include?("$eof") &&
+        @lexer.last_token_nesting_depth == 0
+      expected = trailing_tokens ? ["end of input"] : PublicTokenNames.expected(internal_expected)
+      unexpected = PublicTokenNames.name(internal_unexpected || "token")
+      token = @lexer.last_token
+      message = "unexpected #{unexpected}"
+      message += "; expected #{expected.join(', ')}" if expected && !expected.empty?
+      ParseError.new(
+        message,
+        code: trailing_tokens ? "trailing_tokens" : "unexpected_token",
+        filename: @filename,
+        byte_offset: token&.start_byte || @input.index,
+        end_byte_offset: token&.end_byte || @input.index,
+        line: token&.line || @input.line,
+        column: token&.column || @input.column,
+        unexpected: unexpected,
+        expected: expected
+      )
+    end
+
+    def contextual_expected(expected_tokens)
+      expected = Array(expected_tokens).dup
+      case @lexer.last_token_container
+      when "{"
+        expected -= ["$eof", "']'"]
+      when "["
+        expected -= ["$eof", "'}'"]
+      end
+      expected
+    end
+
+    def enrich_error(error)
+      return error if error.byte_offset && error.end_byte_offset && error.line && error.column && error.excerpt
+
+      token = @lexer.last_token
+      offset = error.byte_offset || token&.start_byte || @input.index
+      finish = error.end_byte_offset || token&.end_byte || @input.index
+      error.with_context(
+        filename: error.filename || @filename,
+        byte_offset: offset,
+        end_byte_offset: finish,
+        line: error.line || token&.line || @input.line,
+        column: error.column || token&.column || @input.column,
+        excerpt: error.excerpt || @input.excerpt_at(offset)
       )
     end
   end

@@ -58,25 +58,30 @@ module JSON5
 
     def hex_to_f
       negative = raw.start_with?("-")
-      digits = raw.delete_prefix("+").delete_prefix("-").delete_prefix("0x").delete_prefix("0X")
-      first_nonzero = digits.index(/[1-9a-fA-F]/)
-      return negative ? -0.0 : 0.0 unless first_nonzero
+      first_byte = raw.getbyte(0)
+      digits_start = first_byte == 0x2b || first_byte == 0x2d ? 3 : 2
+      digit_count = raw.bytesize - digits_start
+      first_nonzero = 0
+      first_nonzero += 1 while first_nonzero < digit_count && raw.getbyte(digits_start + first_nonzero) == 0x30
+      return negative ? -0.0 : 0.0 if first_nonzero == digit_count
 
-      first_digit = digits.getbyte(first_nonzero)
+      first_digit = raw.getbyte(digits_start + first_nonzero)
       first_digit -= 0x30 if first_digit <= 0x39
       first_digit -= 0x37 if first_digit >= 0x41 && first_digit <= 0x46
       first_digit -= 0x57 if first_digit >= 0x61 && first_digit <= 0x66
       leading_bits = first_digit.bit_length
       first_bit = first_nonzero * 4 + (4 - leading_bits)
-      bit_length = digits.bytesize * 4 - first_bit
+      bit_length = digit_count * 4 - first_bit
       exponent = bit_length - 1
       return negative ? -Float::INFINITY : Float::INFINITY if exponent > 1023
 
       significand = 0
-      [bit_length, 53].min.times { |index| significand = (significand << 1) | hex_bit(digits, first_bit + index) }
+      [bit_length, 53].min.times do |index|
+        significand = (significand << 1) | hex_bit(digits_start, first_bit + index)
+      end
       if bit_length > 53
-        guard = hex_bit(digits, first_bit + 53)
-        sticky = ((first_bit + 54)...digits.bytesize * 4).any? { |index| hex_bit(digits, index) == 1 }
+        guard = hex_bit(digits_start, first_bit + 53)
+        sticky = nonzero_hex_bit?(digits_start, first_bit + 54, digit_count * 4)
         significand += 1 if guard == 1 && (sticky || significand.odd?)
         if significand == (1 << 53)
           significand >>= 1
@@ -91,8 +96,16 @@ module JSON5
       negative ? -result : result
     end
 
-    def hex_bit(digits, bit_index)
-      byte = digits.getbyte(bit_index / 4)
+    def nonzero_hex_bit?(digits_start, bit_index, end_bit)
+      while bit_index < end_bit
+        return true if hex_bit(digits_start, bit_index) == 1
+        bit_index += 1
+      end
+      false
+    end
+
+    def hex_bit(digits_start, bit_index)
+      byte = raw.getbyte(digits_start + (bit_index / 4))
       nibble = if byte <= 0x39
                  byte - 0x30
                elsif byte <= 0x46
