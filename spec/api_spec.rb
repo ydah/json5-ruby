@@ -103,10 +103,16 @@ RSpec.describe "JSON5 public API" do
       reader = Object.new
       reader.define_singleton_method(:read) { |_size| source }
       expect { JSON5.load(reader, filename: "encoded.json5") }
-        .to raise_error(JSON5::EncodingError, /UTF-8, US-ASCII, or ASCII-8BIT/) { |error|
+        .to raise_error(JSON5::EncodingError, /UTF-8 or US-ASCII/) { |error|
           expect(error.code).to eq("invalid_encoding")
           expect(error.filename).to eq("encoded.json5")
         }
     end
+
+    binary_source = "1".b
+    binary_reader = Object.new
+    binary_reader.define_singleton_method(:read) { |_size| binary_source }
+    expect { JSON5.load(binary_reader) }
+      .to raise_error(JSON5::EncodingError, /UTF-8 or US-ASCII/)
   end
 end

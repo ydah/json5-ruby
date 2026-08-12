@@ -73,9 +73,12 @@ module JSON5
     end
 
     def self.read_source(io, limits, filename: nil)
+      allow_binary_chunks = io.respond_to?(:external_encoding) &&
+        [Encoding::UTF_8, Encoding::US_ASCII].include?(io.external_encoding)
       unless limits.max_input_bytes
         source = io.read
-        validate_read_chunk!(source, filename: filename, byte_offset: 0, preceding: nil)
+        validate_read_chunk!(source, filename: filename, byte_offset: 0, preceding: nil,
+                             allow_binary: allow_binary_chunks)
         return source
       end
 
@@ -84,7 +87,8 @@ module JSON5
       while source.bytesize <= limits.max_input_bytes
         chunk = io.read(chunk_size)
         break if chunk.nil?
-        validate_read_chunk!(chunk, filename: filename, byte_offset: source.bytesize, preceding: source)
+        validate_read_chunk!(chunk, filename: filename, byte_offset: source.bytesize, preceding: source,
+                             allow_binary: allow_binary_chunks)
         break if chunk.empty?
         remaining = limits.max_input_bytes + 1 - source.bytesize
         if chunk.bytesize >= remaining
@@ -107,13 +111,14 @@ module JSON5
       source
     end
 
-    def self.validate_read_chunk!(chunk, filename:, byte_offset:, preceding:)
+    def self.validate_read_chunk!(chunk, filename:, byte_offset:, preceding:, allow_binary: false)
       raise TypeError, "io#read must return a String" unless chunk.is_a?(String)
-      return if [Encoding::UTF_8, Encoding::US_ASCII, Encoding::ASCII_8BIT].include?(chunk.encoding)
+      return if [Encoding::UTF_8, Encoding::US_ASCII].include?(chunk.encoding) ||
+        (allow_binary && chunk.encoding == Encoding::ASCII_8BIT)
 
       line, column = Input.position_for(preceding || chunk, byte_offset)
       raise EncodingError.new(
-        "source must be UTF-8, US-ASCII, or ASCII-8BIT",
+        "source must be UTF-8 or US-ASCII",
         code: "invalid_encoding",
         filename: filename,
         byte_offset: byte_offset,
