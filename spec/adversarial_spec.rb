@@ -76,6 +76,14 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(limit_error.line).to eq(1)
     expect(limit_error.column).to eq(4)
 
+    utf8_boundary_error = begin
+      JSON5.parse("あ1", limits: JSON5::Limits.new(max_input_bytes: 1))
+    rescue JSON5::Error => error
+      error
+    end
+    expect(utf8_boundary_error.line).to eq(1)
+    expect(utf8_boundary_error.column).to eq(1)
+
     ["\"", "1e"].each do |source|
       error = begin
         JSON5.parse(source)

@@ -222,6 +222,8 @@ module JSON5
         packed = valid_codepoint_at(source, index)
         width = packed & 0x07
         codepoint = packed >> 3
+        break if index + width > byte_offset
+
         if codepoint == 0x0d
           width += 1 if index + width < byte_offset && source.getbyte(index + width) == 0x0a
           line += 1
