@@ -24,6 +24,8 @@ RSpec.describe "benchmark result comparison" do
       "environment" => environment || {
         "rubyopt" => "",
         "malloc_conf" => "",
+        "ruby_gc_heap_growth_factor" => "1.1",
+        "ruby_gc_heap_growth_max_slots" => "10000",
         "json5_benchmark_profile" => "test"
       },
       "fixture" => "sample.json5",
@@ -88,7 +90,7 @@ RSpec.describe "benchmark result comparison" do
   it "rejects different environments and semantic checksums" do
     environment_report, _stderr, environment_status = compare(result, result(hostname: "runner-2"))
     checksum_report, _stderr, checksum_status = compare(result, result(checksum: "c" * 64))
-    gc_environment = result.fetch("environment").merge("ruby_gc_heap_growth_factor" => "1.1")
+    gc_environment = result.fetch("environment").merge("ruby_gc_heap_growth_factor" => "1.2")
     gc_report, _stderr, gc_status = compare(result, result(environment: gc_environment))
 
     expect(environment_status.exitstatus).to eq(2)

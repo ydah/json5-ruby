@@ -26,7 +26,8 @@ $stderr.reopen(File::NULL, "w")
 if ENV["JSON5_BENCHMARK_PROFILE"] == "stable-ephemeral-self-hosted"
   expected_environment = {
     "JSON5_BENCHMARK_PROFILE" => "stable-ephemeral-self-hosted",
-    "LANG" => "C.UTF-8", "LC_ALL" => "C.UTF-8", "MALLOC_CONF" => "", "RUBYOPT" => "", "TZ" => "UTC"
+    "LANG" => "C.UTF-8", "LC_ALL" => "C.UTF-8", "MALLOC_CONF" => "", "RUBYOPT" => "", "TZ" => "UTC",
+    "RUBY_GC_HEAP_GROWTH_FACTOR" => "1.1", "RUBY_GC_HEAP_GROWTH_MAX_SLOTS" => "10000"
   }
   abort "stable benchmark worker environment is not the fixed allowlist" unless ENV.to_h == expected_environment
 end
@@ -37,6 +38,7 @@ session = JSON.parse($stdin.gets || "")
 session_nonce = session.fetch("session_nonce")
 abort "worker session nonce is invalid" unless session_nonce.is_a?(String) && session_nonce.match?(/\A[0-9a-f]{64}\z/)
 gc_stat = GC.method(:stat)
+gc_start = GC.method(:start)
 marshal_dump = Marshal.method(:dump)
 object_space_module = ObjectSpace
 memsize_of = object_space_module.method(:memsize_of)
@@ -140,7 +142,7 @@ canonical_result = lambda do |value|
     value.trailing_trivia.map { |trivia| trivia_signature.call(trivia) }
   ]
 end
-measure = lambda do |nonce|
+measure = lambda do |nonce, capture_retained|
   value = nil
   before = gc_stat.call(:total_allocated_objects)
   options.fetch(:batch).times { value = operation.call(source) }
@@ -149,17 +151,20 @@ measure = lambda do |nonce|
     Thread.list.map(&:object_id).sort == threads_before_load
   protocol_write.call("done #{nonce}\n")
 
-  seen = Set.new
-  queue = [value]
-  retained = 0
-  until queue.empty?
-    object = queue.pop
-    next if seen.include?(object.object_id) || object.is_a?(Class) || object.is_a?(Module)
+  retained = nil
+  if capture_retained
+    seen = Set.new
+    queue = [value]
+    retained = 0
+    until queue.empty?
+      object = queue.pop
+      next if seen.include?(object.object_id) || object.is_a?(Class) || object.is_a?(Module)
 
-    seen << object.object_id
-    retained += memsize_of.call(object)
-    reachable = reachable_objects.call(object)
-    queue.concat(reachable) if reachable
+      seen << object.object_id
+      retained += memsize_of.call(object)
+      reachable = reachable_objects.call(object)
+      queue.concat(reachable) if reachable
+    end
   end
   serialized = marshal_dump.call(canonical_result.call(value))
   {
@@ -174,9 +179,10 @@ protocol_write.call(
   json_generate.call("status" => "ready", "fixture_sha256" => fixture_sha256, "session_nonce" => session_nonce) + "\n"
 )
 while (command = $stdin.gets)
-  match = /\Ameasure ([0-9a-f]{64})\n\z/.match(command)
+  match = /\Ameasure ([0-9a-f]{64}) (retain|skip)\n\z/.match(command)
   abort "unknown worker command" unless match
-  protocol_write.call(json_generate.call(measure.call(match[1])) + "\n")
+  protocol_write.call(json_generate.call(measure.call(match[1], match[2] == "retain")) + "\n")
+  gc_start.call(full_mark: true, immediate_sweep: true)
 end
 end
 

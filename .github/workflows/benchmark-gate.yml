@@ -24,6 +24,8 @@ jobs:
       JSON5_BENCHMARK_PROFILE: stable-ephemeral-self-hosted
       MALLOC_CONF: ''
       RUBYOPT: ''
+      RUBY_GC_HEAP_GROWTH_FACTOR: '1.1'
+      RUBY_GC_HEAP_GROWTH_MAX_SLOTS: '10000'
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
       TZ: UTC

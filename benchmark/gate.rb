@@ -38,6 +38,18 @@ output_root = options.fetch(:output)
 FileUtils.mkdir_p(output_root)
 abort "benchmark output directory must be empty" unless Dir.empty?(output_root)
 evidence_path = File.join(output_root, "evidence.json")
+write_json = lambda do |path, value|
+  temporary = "#{path}.tmp-#{Process.pid}"
+  File.open(temporary, "wb") do |file|
+    file.write(JSON.pretty_generate(value))
+    file.write("\n")
+    file.flush
+    file.fsync
+  end
+  File.rename(temporary, path)
+ensure
+  FileUtils.rm_f(temporary) if temporary
+end
 evidence = {
   "schema_version" => 1,
   "status" => "fail",
@@ -227,10 +239,10 @@ begin
       end
       combined_before_path = File.join(output_root, "#{key}-before-confirmed.json")
       combined_after_path = File.join(output_root, "#{key}-after-confirmed.json")
-      File.write(combined_before_path, JSON.pretty_generate(combine_results.call(before_results)) + "\n")
-      File.write(combined_after_path, JSON.pretty_generate(combine_results.call(after_results)) + "\n")
+      write_json.call(combined_before_path, combine_results.call(before_results))
+      write_json.call(combined_after_path, combine_results.call(after_results))
       comparison, stderr, status = compare_results.call(combined_before_path, combined_after_path, gated)
-      File.write(File.join(output_root, "#{key}-comparison.json"), JSON.pretty_generate(comparison) + "\n")
+      write_json.call(File.join(output_root, "#{key}-comparison.json"), comparison)
       if comparison.fetch("status") == "invalid"
         raise GateError, "#{key} comparison is invalid: #{comparison.fetch('errors').join('; ')}"
       end
@@ -299,7 +311,7 @@ rescue GateError, GitTreeVerifier::VerificationError, KeyError, TypeError, Argum
        JSON::ParserError, Psych::Exception => error
   evidence["violations"] << error.message
 ensure
-  File.write(evidence_path, JSON.pretty_generate(evidence) + "\n")
+  write_json.call(evidence_path, evidence)
   result_files = Dir[File.join(output_root, "*.json")].reject do |path|
     File.basename(path) == "evidence-manifest.json"
   end
@@ -312,7 +324,7 @@ ensure
     "source_revisions" => evidence.fetch("source_revisions"),
     "files" => file_digests
   }
-  File.write(File.join(output_root, "evidence-manifest.json"), JSON.pretty_generate(manifest) + "\n")
+  write_json.call(File.join(output_root, "evidence-manifest.json"), manifest)
 end
 
 puts JSON.pretty_generate(evidence)

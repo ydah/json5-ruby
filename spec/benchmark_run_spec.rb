@@ -199,7 +199,10 @@ RSpec.describe "benchmark runner trust boundary" do
       FileUtils.mkdir_p(library)
       File.write(fixture, "null")
       File.write(File.join(library, "json5.rb"), <<~RUBY)
-        expected = %w[JSON5_BENCHMARK_PROFILE LANG LC_ALL MALLOC_CONF RUBYOPT TZ]
+        expected = %w[
+          JSON5_BENCHMARK_PROFILE LANG LC_ALL MALLOC_CONF RUBYOPT TZ
+          RUBY_GC_HEAP_GROWTH_FACTOR RUBY_GC_HEAP_GROWTH_MAX_SLOTS
+        ]
         unexpected = ENV.keys - expected - ["__CF_USER_TEXT_ENCODING"]
         raise "worker environment mismatch: \#{ENV.to_h.inspect}" unless unexpected.empty?
         raise "parent environment leaked" if ENV.key?("JSON5_PARENT_SECRET")

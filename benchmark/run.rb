@@ -93,6 +93,8 @@ worker_environment = {
   "TZ" => "UTC",
   "RUBYOPT" => "",
   "MALLOC_CONF" => "",
+  "RUBY_GC_HEAP_GROWTH_FACTOR" => "1.1",
+  "RUBY_GC_HEAP_GROWTH_MAX_SLOTS" => "10000",
   "JSON5_BENCHMARK_PROFILE" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default")
 }
 if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE &&
@@ -123,6 +125,8 @@ if ENV["JSON5_BENCHMARK_PROFILE"] == STABLE_PROFILE
     "--setenv", "TZ", worker_environment.fetch("TZ"),
     "--setenv", "RUBYOPT", worker_environment.fetch("RUBYOPT"),
     "--setenv", "MALLOC_CONF", worker_environment.fetch("MALLOC_CONF"),
+    "--setenv", "RUBY_GC_HEAP_GROWTH_FACTOR", worker_environment.fetch("RUBY_GC_HEAP_GROWTH_FACTOR"),
+    "--setenv", "RUBY_GC_HEAP_GROWTH_MAX_SLOTS", worker_environment.fetch("RUBY_GC_HEAP_GROWTH_MAX_SLOTS"),
     "--setenv", "JSON5_BENCHMARK_PROFILE", STABLE_PROFILE,
     "--ro-bind", "/usr", "/usr",
     "--symlink", "usr/bin", "/bin",
@@ -197,7 +201,8 @@ Open3.popen3(worker_environment, *worker_command, unsetenv_others: true) do |std
     (options.fetch(:warmup) + options.fetch(:iterations)).times do |index|
       measurement_nonce = SecureRandom.hex(32)
       started = clock_gettime.call(monotonic_clock)
-      stdin.puts("measure #{measurement_nonce}")
+      retain = index == options.fetch(:warmup) ? "retain" : "skip"
+      stdin.puts("measure #{measurement_nonce} #{retain}")
       stdin.flush
       completion_line = read_protocol_line.call(MEASUREMENT_TIMEOUT_SECONDS, "benchmark worker measurement")
       elapsed = clock_gettime.call(monotonic_clock) - started
@@ -220,11 +225,11 @@ Open3.popen3(worker_environment, *worker_command, unsetenv_others: true) do |std
       raise BenchmarkWorkerError, "benchmark worker returned invalid allocations" unless
         allocation.is_a?(Integer) && allocation >= 0
       raise BenchmarkWorkerError, "benchmark worker returned invalid retained size" unless
-        retained.is_a?(Integer) && retained >= 0
+        retained.nil? || (retained.is_a?(Integer) && retained >= 0)
       samples << elapsed
       allocations << allocation
       checksums << checksum
-      retained_result_bytes ||= retained
+      retained_result_bytes = retained if retained
     end
     stdin.close
     worker_status = wait_thread.value
@@ -235,6 +240,7 @@ Open3.popen3(worker_environment, *worker_command, unsetenv_others: true) do |std
   end
 end
 abort "parser result changed between benchmark iterations" unless checksums.uniq.length == 1
+abort "benchmark worker did not report retained result size" unless retained_result_bytes
 
 result = {
   ruby: RUBY_DESCRIPTION,
@@ -254,6 +260,8 @@ result = {
   end.sort.to_h { |name| [name.downcase, ENV.fetch(name)] }.merge(
     "rubyopt" => ENV.fetch("RUBYOPT", ""),
     "malloc_conf" => ENV.fetch("MALLOC_CONF", ""),
+    "ruby_gc_heap_growth_factor" => worker_environment.fetch("RUBY_GC_HEAP_GROWTH_FACTOR"),
+    "ruby_gc_heap_growth_max_slots" => worker_environment.fetch("RUBY_GC_HEAP_GROWTH_MAX_SLOTS"),
     "json5_benchmark_profile" => ENV.fetch("JSON5_BENCHMARK_PROFILE", "default"),
     "lang" => ENV.fetch("LANG", ""),
     "lc_all" => ENV.fetch("LC_ALL", ""),

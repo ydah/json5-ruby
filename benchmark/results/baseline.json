@@ -16,6 +16,8 @@
   "environment": {
     "json5_benchmark_profile": "default",
     "malloc_conf": "",
+    "ruby_gc_heap_growth_factor": "1.1",
+    "ruby_gc_heap_growth_max_slots": "10000",
     "rubyopt": ""
   },
   "fixture": "sample.json5",

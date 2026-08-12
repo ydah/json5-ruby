@@ -62,6 +62,8 @@ begin
       "lc_all" => "C.UTF-8",
       "malloc_conf" => "",
       "rubyopt" => "",
+      "ruby_gc_heap_growth_factor" => "1.1",
+      "ruby_gc_heap_growth_max_slots" => "10000",
       "tz" => "UTC"
     }
     abort "benchmark evidence must use the fixed Ruby environment" unless
