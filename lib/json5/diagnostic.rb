@@ -38,6 +38,10 @@ module JSON5
       new(target, filename: filename)
     end
 
+    def self.write_default_warning(diagnostic)
+      Warning.warn("#{diagnostic.message} (#{diagnostic.code})\n")
+    end
+
     def initialize(target, filename: nil)
       @target = target
       @filename = filename
@@ -58,7 +62,7 @@ module JSON5
       elsif @target.respond_to?(:call)
         @target.call(diagnostic)
       elsif @target != :ignore
-        Warning.warn("#{message} (#{code})\n")
+        self.class.write_default_warning(diagnostic)
       end
       diagnostic
     end

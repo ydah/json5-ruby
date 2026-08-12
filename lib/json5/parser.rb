@@ -59,7 +59,10 @@ module JSON5
         if diagnostics.respond_to?(:call)
           ->(diagnostic) { collected_diagnostics << diagnostic; diagnostics.call(diagnostic) }
         else
-          collected_diagnostics
+          lambda do |diagnostic|
+            collected_diagnostics << diagnostic
+            DiagnosticSink.write_default_warning(diagnostic)
+          end
         end
       end
       DocumentParser.new(

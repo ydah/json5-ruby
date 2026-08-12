@@ -13,9 +13,6 @@ module JSON5
       validate_option!(VALID_STRING_MODES, string_mode, :string_mode)
       validate_option!(%i[error replace], lone_surrogate, :lone_surrogate)
       validate_option!(VALID_DUPLICATE_POLICIES, duplicate_keys, :duplicate_keys)
-      if lone_surrogate == :replace && string_mode == :ruby && duplicate_keys != :preserve
-        @replace_surrogates = true
-      end
       @number_mode = number_mode
       @string_mode = string_mode
       @lone_surrogate = lone_surrogate
@@ -79,13 +76,13 @@ module JSON5
       end
       raw = value.is_a?(NumberValue) ? value.raw : value
       if raw.is_a?(String)
-        key = raw.to_s
+        key = raw.to_s.dup.freeze
         remember_key(key, token)
         return key
       end
 
       begin
-        key = value.to_utf8(lone_surrogate: :error)
+        key = value.to_utf8(lone_surrogate: :error).freeze
         remember_key(key, token)
         key
       rescue ConversionError => error
@@ -181,7 +178,8 @@ module JSON5
     end
 
     def emit_lone_surrogate_warning(value, token)
-      return unless value.code_units.any? { |unit| unit.between?(0xd800, 0xdfff) }
+      return unless value.lone_surrogate?
+
       @diagnostics.emit(
         code: "lone_surrogate_replaced",
         message: "lone surrogate was replaced with U+FFFD",

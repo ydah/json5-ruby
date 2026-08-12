@@ -129,6 +129,31 @@ RSpec.describe "JSON5 safety boundaries" do
     expect(callbacks.first.column).to eq(3)
   end
 
+  it "collects document diagnostics while preserving every sink policy" do
+    source = "'a\u2028b'"
+    warning = "unescaped Unicode line separator in string (unescaped_line_separator_in_string)\n"
+
+    default_document = nil
+    expect { default_document = JSON5.parse_document(source) }.to output(warning).to_stderr
+    expect(default_document.diagnostics.map(&:code)).to eq(["unescaped_line_separator_in_string"])
+    expect { JSON5.parse(source) }.to output(warning).to_stderr
+
+    array = []
+    array_document = nil
+    expect { array_document = JSON5.parse_document(source, diagnostics: array) }.not_to output.to_stderr
+    expect(array.map(&:code)).to eq(["unescaped_line_separator_in_string"])
+    expect(array_document.diagnostics.first).to equal(array.first)
+
+    ignored_document = nil
+    expect { ignored_document = JSON5.parse_document(source, diagnostics: :ignore) }.not_to output.to_stderr
+    expect(ignored_document.diagnostics).to be_empty
+
+    callbacks = []
+    callback_document = JSON5.parse_document(source, diagnostics: ->(diagnostic) { callbacks << diagnostic })
+    expect(callbacks.map(&:code)).to eq(["unescaped_line_separator_in_string"])
+    expect(callback_document.diagnostics.first).to equal(callbacks.first)
+  end
+
   it "includes filenames in builder diagnostics" do
     diagnostics = []
     JSON5.parse("'\\uD800'", filename: "config.json5", lone_surrogate: :replace, diagnostics: diagnostics)

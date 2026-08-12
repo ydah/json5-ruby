@@ -34,12 +34,27 @@ module JSON5
       code_units.hash
     end
 
+    def lone_surrogate?
+      index = 0
+      while index < code_units.length
+        unit = code_units[index]
+        if surrogate_pair_at?(index)
+          index += 2
+          next
+        end
+        return true if high_surrogate?(unit) || low_surrogate?(unit)
+
+        index += 1
+      end
+      false
+    end
+
     def to_utf8(lone_surrogate: :error)
       result = String.new(encoding: Encoding::UTF_8)
       index = 0
       while index < code_units.length
         unit = code_units[index]
-        if high_surrogate?(unit) && index + 1 < code_units.length && low_surrogate?(code_units[index + 1])
+        if surrogate_pair_at?(index)
           codepoint = 0x10000 + ((unit - 0xd800) << 10) + code_units[index + 1] - 0xdc00
           append_codepoint(result, codepoint)
           index += 2
@@ -63,7 +78,7 @@ module JSON5
         end
         index += 1
       end
-      result.freeze
+      result
     end
 
     def to_s
@@ -78,6 +93,10 @@ module JSON5
 
     def low_surrogate?(unit)
       unit.between?(0xdc00, 0xdfff)
+    end
+
+    def surrogate_pair_at?(index)
+      high_surrogate?(code_units[index]) && index + 1 < code_units.length && low_surrogate?(code_units[index + 1])
     end
 
     def append_codepoint(result, codepoint)
