@@ -1,0 +1,56 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "rbconfig"
+require "rubygems/package"
+require "tmpdir"
+
+root = File.expand_path("..", __dir__)
+gemspec_path = File.join(root, "json5.gemspec")
+specification = Gem::Specification.load(gemspec_path) || abort("invalid gemspec")
+abort "runtime dependency found" unless specification.runtime_dependencies.empty?
+clean_environment = ENV.keys.grep(/\A(?:BUNDLE|BUNDLER|RUBYOPT|RUBYLIB)/).to_h { |name| [name, nil] }.freeze
+
+required_files = %w[
+  LICENSE.txt
+  NOTICE
+  SECURITY.md
+  grammar/json5.y
+  lib/json5.rb
+  lib/json5/generated_parser.rb
+  lib/json5/generated_parser.ibex.json
+  tool/sources.yml
+  tool/unicode/checksums.txt
+].freeze
+forbidden_patterns = [/(?:^|\/)\.env(?:\.|$)/, /(?:^|\/)(?:tmp|coverage|benchmark\/results\/after)(?:\/|$)/].freeze
+
+Dir.mktmpdir("json5-package-check-") do |directory|
+  gem_path = File.join(directory, "#{specification.name}-#{specification.version}.gem")
+  build_command = [RbConfig.ruby, "-S", "gem", "build", gemspec_path, "--output", gem_path]
+  abort "gem build failed" unless system(clean_environment, *build_command, chdir: root, out: File::NULL)
+
+  package = Gem::Package.new(gem_path)
+  files = package.spec.files.sort
+  missing = required_files - files
+  abort "gem is missing required files: #{missing.join(', ')}" unless missing.empty?
+  forbidden = files.select { |path| forbidden_patterns.any? { |pattern| path.match?(pattern) } }
+  abort "gem contains forbidden files: #{forbidden.join(', ')}" unless forbidden.empty?
+
+  install_directory = File.join(directory, "gem-home")
+  install_command = [
+    RbConfig.ruby, "-S", "gem", "install", gem_path,
+    "--install-dir", install_directory, "--ignore-dependencies", "--no-document"
+  ]
+  abort "gem install failed" unless system(clean_environment, *install_command, out: File::NULL)
+
+  environment = clean_environment.merge("GEM_HOME" => install_directory, "GEM_PATH" => install_directory)
+  smoke = <<~RUBY
+    require "json5"
+    value = JSON5.parse(%q({unquoted: "ok", hex: 0x2a, array: [1, 2,]}))
+    abort value.inspect unless value == {"unquoted" => "ok", "hex" => 42, "array" => [1, 2]}
+  RUBY
+  abort "installed gem smoke test failed" unless system(environment, RbConfig.ruby, "-e", smoke)
+end
+
+puts "package build, contents, install, and runtime smoke: clean"

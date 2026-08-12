@@ -1,0 +1,23 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+root = File.expand_path("..", __dir__)
+paths = Dir[File.join(root, "{lib,grammar}/**/*.{rb,y}")].reject do |path|
+  path.end_with?("lib/json5/generated_parser.rb")
+end
+
+forbidden = {
+  /\b(?:eval|instance_eval|class_eval|module_eval)\s*\(/ => "dynamic evaluation",
+  /\bStringScanner\b/ => "StringScanner",
+  /(?:intern|to_sym)\s*\(\s*[^)]*(?:key|name)/ => "symbolized input key"
+}.freeze
+
+violations = paths.flat_map do |path|
+  File.readlines(path).each_with_index.filter_map do |line, index|
+    match = forbidden.find { |pattern, _label| line.match?(pattern) }
+    "#{path.delete_prefix("#{root}/")}:#{index + 1}: #{match.last}" if match
+  end
+end
+
+abort "forbidden parser operations found:\n#{violations.join("\n")}" unless violations.empty?
+puts "security source scan: clean"
