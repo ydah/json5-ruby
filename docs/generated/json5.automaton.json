@@ -2,7 +2,7 @@
   "ibex_ir": "automaton",
   "schema_version": 1,
   "algorithm": "lalr1",
-  "grammar_digest": "sha256:f1accc80fdeca8bc08147efc963285bafcc414644faa8b26642e9f55fbc0887b",
+  "grammar_digest": "sha256:909e79000abdfa8553f44868fb32ac96461f6e4c75f97d6ad4c2aa78f5917586",
   "grammar": {
     "ibex_ir": "grammar",
     "schema_version": 1,
@@ -493,7 +493,7 @@
           5
         ],
         "action": {
-          "code": " result = true ",
+          "code": " result = @builder.literal(val[0], true) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 14,
@@ -526,7 +526,7 @@
           6
         ],
         "action": {
-          "code": " result = false ",
+          "code": " result = @builder.literal(val[0], false) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 15,
@@ -559,7 +559,7 @@
           7
         ],
         "action": {
-          "code": " result = nil ",
+          "code": " result = @builder.literal(val[0], nil) ",
           "loc": {
             "file": "grammar/json5.y",
             "line": 16,
