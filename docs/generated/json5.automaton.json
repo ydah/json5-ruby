@@ -1,0 +1,3456 @@
+{
+  "ibex_ir": "automaton",
+  "schema_version": 1,
+  "algorithm": "lalr1",
+  "grammar_digest": "sha256:68b776825172f023ce8c7567e73e640d87f87a0788f30edccb71f8eb5b09113e",
+  "grammar": {
+    "ibex_ir": "grammar",
+    "schema_version": 1,
+    "class_name": "JSON5::GeneratedParser",
+    "superclass": null,
+    "start": "json5_text",
+    "expect": 0,
+    "options": {
+      "result_var": true,
+      "omit_action_call": true
+    },
+    "symbols": [
+      {
+        "id": 0,
+        "name": "$eof",
+        "kind": "terminal",
+        "reserved": true,
+        "prec": null,
+        "loc": null,
+        "doc": null
+      },
+      {
+        "id": 1,
+        "name": "error",
+        "kind": "terminal",
+        "reserved": true,
+        "prec": null,
+        "loc": null,
+        "doc": null
+      },
+      {
+        "id": 2,
+        "name": "STRING",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 3,
+        "name": "NUMBER",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 4,
+        "name": "IDENTIFIER_NAME",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 5,
+        "name": "TRUE",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 6,
+        "name": "FALSE",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 7,
+        "name": "NULL",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 8,
+        "name": "INFINITY",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 9,
+        "name": "NAN",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 2,
+          "column": 1
+        },
+        "doc": null
+      },
+      {
+        "id": 10,
+        "name": "json5_text",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 6,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 11,
+        "name": "value",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 9,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 12,
+        "name": "object",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 20,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 13,
+        "name": "members",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 25,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 14,
+        "name": "member",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 29,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 15,
+        "name": "member_name",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 32,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 16,
+        "name": "array",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 41,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 17,
+        "name": "elements",
+        "kind": "nonterminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 46,
+          "column": 3
+        },
+        "doc": null
+      },
+      {
+        "id": 18,
+        "name": "'{'",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 21,
+          "column": 7
+        },
+        "doc": null
+      },
+      {
+        "id": 19,
+        "name": "'}'",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 21,
+          "column": 11
+        },
+        "doc": null
+      },
+      {
+        "id": 20,
+        "name": "','",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 23,
+          "column": 19
+        },
+        "doc": null
+      },
+      {
+        "id": 21,
+        "name": "':'",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 30,
+          "column": 19
+        },
+        "doc": null
+      },
+      {
+        "id": 22,
+        "name": "'['",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 42,
+          "column": 7
+        },
+        "doc": null
+      },
+      {
+        "id": 23,
+        "name": "']'",
+        "kind": "terminal",
+        "reserved": false,
+        "prec": null,
+        "loc": {
+          "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+          "line": 42,
+          "column": 11
+        },
+        "doc": null
+      }
+    ],
+    "productions": [
+      {
+        "id": 0,
+        "lhs": 10,
+        "rhs": [
+          11
+        ],
+        "action": {
+          "code": " result = val[0] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 7,
+            "column": 13
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 7,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 1,
+        "lhs": 11,
+        "rhs": [
+          12
+        ],
+        "action": {
+          "code": " result = val[0] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 10,
+            "column": 14
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 10,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 2,
+        "lhs": 11,
+        "rhs": [
+          16
+        ],
+        "action": {
+          "code": " result = val[0] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 11,
+            "column": 13
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 11,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 3,
+        "lhs": 11,
+        "rhs": [
+          2
+        ],
+        "action": {
+          "code": " result = @builder.string(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 12,
+            "column": 14
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 12,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 4,
+        "lhs": 11,
+        "rhs": [
+          3
+        ],
+        "action": {
+          "code": " result = @builder.number(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 13,
+            "column": 14
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 13,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 5,
+        "lhs": 11,
+        "rhs": [
+          5
+        ],
+        "action": {
+          "code": " result = true ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 14,
+            "column": 12
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 14,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 6,
+        "lhs": 11,
+        "rhs": [
+          6
+        ],
+        "action": {
+          "code": " result = false ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 15,
+            "column": 13
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 15,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 7,
+        "lhs": 11,
+        "rhs": [
+          7
+        ],
+        "action": {
+          "code": " result = nil ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 16,
+            "column": 12
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 16,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 8,
+        "lhs": 11,
+        "rhs": [
+          8
+        ],
+        "action": {
+          "code": " result = @builder.number(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 17,
+            "column": 16
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 17,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 9,
+        "lhs": 11,
+        "rhs": [
+          9
+        ],
+        "action": {
+          "code": " result = @builder.number(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 18,
+            "column": 11
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 18,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 10,
+        "lhs": 12,
+        "rhs": [
+          18,
+          19
+        ],
+        "action": {
+          "code": " result = @builder.object([]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 21,
+            "column": 15
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 21,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 11,
+        "lhs": 12,
+        "rhs": [
+          18,
+          13,
+          19
+        ],
+        "action": {
+          "code": " result = @builder.object(val[1]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 22,
+            "column": 23
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 22,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 12,
+        "lhs": 12,
+        "rhs": [
+          18,
+          13,
+          20,
+          19
+        ],
+        "action": {
+          "code": " result = @builder.object(val[1]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 23,
+            "column": 27
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 23,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 13,
+        "lhs": 13,
+        "rhs": [
+          14
+        ],
+        "action": {
+          "code": " result = [val[0]] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 26,
+            "column": 14
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 26,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 14,
+        "lhs": 13,
+        "rhs": [
+          13,
+          20,
+          14
+        ],
+        "action": {
+          "code": " result = val[0] << val[2] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 27,
+            "column": 26
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 27,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 15,
+        "lhs": 14,
+        "rhs": [
+          15,
+          21,
+          11
+        ],
+        "action": {
+          "code": " result = [val[0], val[2]] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 30,
+            "column": 29
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 30,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 16,
+        "lhs": 15,
+        "rhs": [
+          2
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 33,
+            "column": 14
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 33,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 17,
+        "lhs": 15,
+        "rhs": [
+          4
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 34,
+            "column": 23
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 34,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 18,
+        "lhs": 15,
+        "rhs": [
+          5
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 35,
+            "column": 12
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 35,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 19,
+        "lhs": 15,
+        "rhs": [
+          6
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 36,
+            "column": 13
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 36,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 20,
+        "lhs": 15,
+        "rhs": [
+          7
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 37,
+            "column": 12
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 37,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 21,
+        "lhs": 15,
+        "rhs": [
+          8
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 38,
+            "column": 16
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 38,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 22,
+        "lhs": 15,
+        "rhs": [
+          9
+        ],
+        "action": {
+          "code": " result = @builder.member_name(val[0]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 39,
+            "column": 11
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 39,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 23,
+        "lhs": 16,
+        "rhs": [
+          22,
+          23
+        ],
+        "action": {
+          "code": " result = @builder.array([]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 42,
+            "column": 15
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 42,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 24,
+        "lhs": 16,
+        "rhs": [
+          22,
+          17,
+          23
+        ],
+        "action": {
+          "code": " result = @builder.array(val[1]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 43,
+            "column": 24
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 43,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 25,
+        "lhs": 16,
+        "rhs": [
+          22,
+          17,
+          20,
+          23
+        ],
+        "action": {
+          "code": " result = @builder.array(val[1]) ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 44,
+            "column": 28
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 44,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 26,
+        "lhs": 17,
+        "rhs": [
+          11
+        ],
+        "action": {
+          "code": " result = [val[0]] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 47,
+            "column": 13
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 47,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      },
+      {
+        "id": 27,
+        "lhs": 17,
+        "rhs": [
+          17,
+          20,
+          11
+        ],
+        "action": {
+          "code": " result = val[0] << val[2] ",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 48,
+            "column": 26
+          },
+          "named_refs": [],
+          "context_length": 0,
+          "composition": null
+        },
+        "prec_override": null,
+        "origin": {
+          "kind": "user",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 48,
+            "column": 7
+          }
+        },
+        "doc": null,
+        "expansion": {
+          "parameter": null,
+          "inline": null,
+          "include_chain": []
+        }
+      }
+    ],
+    "user_code": {
+      "header": "",
+      "inner": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+      "footer": ""
+    },
+    "conversions": {},
+    "warnings": [],
+    "user_code_chunks": {
+      "inner": [
+        {
+          "code": "def initialize(lexer, builder)\n  @lexer = lexer\n  @builder = builder\n  super()\nend\n\ndef parse_tokens\n  do_parse\nend\n\ndef next_token\n  token = @lexer.next_token\n  return false if token.kind == :EOF\n\n  [token.kind, token.value]\nend\n",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 51,
+            "column": 1
+          }
+        }
+      ],
+      "footer": [
+        {
+          "code": "",
+          "loc": {
+            "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+            "line": 68,
+            "column": 1
+          }
+        }
+      ]
+    },
+    "source_provenance": {
+      "file": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+      "root": "/Users/yudai.takada/ydah/json5/grammar",
+      "byte_span": null
+    },
+    "parser_contract": {
+      "algorithm": {
+        "value": null,
+        "explicit": false,
+        "loc": null
+      },
+      "entries": {
+        "value": null,
+        "explicit": false,
+        "loc": null
+      },
+      "cst_trivia": {
+        "value": null,
+        "explicit": false,
+        "loc": null
+      }
+    }
+  },
+  "states": [
+    {
+      "id": 0,
+      "items": [
+        {
+          "production": -1,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 0,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 1,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 2,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 3,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 4,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 5,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 6,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 7,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 8,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 9,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 10,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 11,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 23,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 24,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 0,
+          "lookaheads": [
+            "$eof"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 1,
+        "NUMBER": 2,
+        "TRUE": 3,
+        "FALSE": 4,
+        "NULL": 5,
+        "INFINITY": 6,
+        "NAN": 7,
+        "json5_text": 8,
+        "value": 9,
+        "object": 10,
+        "array": 11,
+        "'{'": 12,
+        "'['": 13
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 1
+        },
+        "NUMBER": {
+          "type": "shift",
+          "state": 2
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 3
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 4
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 5
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 6
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 7
+        },
+        "'{'": {
+          "type": "shift",
+          "state": 12
+        },
+        "'['": {
+          "type": "shift",
+          "state": 13
+        }
+      },
+      "gotos": {
+        "json5_text": 8,
+        "value": 9,
+        "object": 10,
+        "array": 11
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 1,
+      "items": [
+        {
+          "production": 3,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 3
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 3
+        },
+        "','": {
+          "type": "reduce",
+          "production": 3
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 3
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 2,
+      "items": [
+        {
+          "production": 4,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 4
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 4
+        },
+        "','": {
+          "type": "reduce",
+          "production": 4
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 4
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 3,
+      "items": [
+        {
+          "production": 5,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 5
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 5
+        },
+        "','": {
+          "type": "reduce",
+          "production": 5
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 5
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 4,
+      "items": [
+        {
+          "production": 6,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 6
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 6
+        },
+        "','": {
+          "type": "reduce",
+          "production": 6
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 6
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 5,
+      "items": [
+        {
+          "production": 7,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 7
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 7
+        },
+        "','": {
+          "type": "reduce",
+          "production": 7
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 7
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 6,
+      "items": [
+        {
+          "production": 8,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 8
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 8
+        },
+        "','": {
+          "type": "reduce",
+          "production": 8
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 8
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 7,
+      "items": [
+        {
+          "production": 9,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 9
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 9
+        },
+        "','": {
+          "type": "reduce",
+          "production": 9
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 9
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 8,
+      "items": [
+        {
+          "production": -1,
+          "dot": 1,
+          "lookaheads": [
+            "$eof"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "accept"
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 9,
+      "items": [
+        {
+          "production": 0,
+          "dot": 1,
+          "lookaheads": [
+            "$eof"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 0
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 10,
+      "items": [
+        {
+          "production": 1,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 1
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 1
+        },
+        "','": {
+          "type": "reduce",
+          "production": 1
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 1
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 11,
+      "items": [
+        {
+          "production": 2,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 2
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 2
+        },
+        "','": {
+          "type": "reduce",
+          "production": 2
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 2
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 12,
+      "items": [
+        {
+          "production": 10,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 11,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 13,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 14,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 15,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 16,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 17,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 18,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 19,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 20,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 21,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 22,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 14,
+        "IDENTIFIER_NAME": 15,
+        "TRUE": 16,
+        "FALSE": 17,
+        "NULL": 18,
+        "INFINITY": 19,
+        "NAN": 20,
+        "members": 21,
+        "member": 22,
+        "member_name": 23,
+        "'}'": 24
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 14
+        },
+        "IDENTIFIER_NAME": {
+          "type": "shift",
+          "state": 15
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 16
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 17
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 18
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 19
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 20
+        },
+        "'}'": {
+          "type": "shift",
+          "state": 24
+        }
+      },
+      "gotos": {
+        "members": 21,
+        "member": 22,
+        "member_name": 23
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 13,
+      "items": [
+        {
+          "production": 1,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 2,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 3,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 4,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 5,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 6,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 7,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 8,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 9,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 10,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 11,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 23,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 23,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 24,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 24,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 1,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 26,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 27,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 1,
+        "NUMBER": 2,
+        "TRUE": 3,
+        "FALSE": 4,
+        "NULL": 5,
+        "INFINITY": 6,
+        "NAN": 7,
+        "value": 25,
+        "object": 10,
+        "array": 11,
+        "elements": 26,
+        "'{'": 12,
+        "'['": 13,
+        "']'": 27
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 1
+        },
+        "NUMBER": {
+          "type": "shift",
+          "state": 2
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 3
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 4
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 5
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 6
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 7
+        },
+        "'{'": {
+          "type": "shift",
+          "state": 12
+        },
+        "'['": {
+          "type": "shift",
+          "state": 13
+        },
+        "']'": {
+          "type": "shift",
+          "state": 27
+        }
+      },
+      "gotos": {
+        "value": 25,
+        "object": 10,
+        "array": 11,
+        "elements": 26
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 14,
+      "items": [
+        {
+          "production": 16,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 16
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 15,
+      "items": [
+        {
+          "production": 17,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 17
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 16,
+      "items": [
+        {
+          "production": 18,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 18
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 17,
+      "items": [
+        {
+          "production": 19,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 19
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 18,
+      "items": [
+        {
+          "production": 20,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 20
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 19,
+      "items": [
+        {
+          "production": 21,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 21
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 20,
+      "items": [
+        {
+          "production": 22,
+          "dot": 1,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "':'": {
+          "type": "reduce",
+          "production": 22
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 21,
+      "items": [
+        {
+          "production": 11,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 14,
+          "dot": 1,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {
+        "'}'": 28,
+        "','": 29
+      },
+      "actions": {
+        "'}'": {
+          "type": "shift",
+          "state": 28
+        },
+        "','": {
+          "type": "shift",
+          "state": 29
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 22,
+      "items": [
+        {
+          "production": 13,
+          "dot": 1,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "'}'": {
+          "type": "reduce",
+          "production": 13
+        },
+        "','": {
+          "type": "reduce",
+          "production": 13
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 23,
+      "items": [
+        {
+          "production": 15,
+          "dot": 1,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {
+        "':'": 30
+      },
+      "actions": {
+        "':'": {
+          "type": "shift",
+          "state": 30
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 24,
+      "items": [
+        {
+          "production": 10,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 10
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 10
+        },
+        "','": {
+          "type": "reduce",
+          "production": 10
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 10
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 25,
+      "items": [
+        {
+          "production": 26,
+          "dot": 1,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "','": {
+          "type": "reduce",
+          "production": 26
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 26
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 26,
+      "items": [
+        {
+          "production": 24,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 27,
+          "dot": 1,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {
+        "','": 31,
+        "']'": 32
+      },
+      "actions": {
+        "','": {
+          "type": "shift",
+          "state": 31
+        },
+        "']'": {
+          "type": "shift",
+          "state": 32
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 27,
+      "items": [
+        {
+          "production": 23,
+          "dot": 2,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 23
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 23
+        },
+        "','": {
+          "type": "reduce",
+          "production": 23
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 23
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 28,
+      "items": [
+        {
+          "production": 11,
+          "dot": 3,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 11
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 11
+        },
+        "','": {
+          "type": "reduce",
+          "production": 11
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 11
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 29,
+      "items": [
+        {
+          "production": 12,
+          "dot": 3,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 14,
+          "dot": 2,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 15,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 16,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 17,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 18,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 19,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 20,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 21,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        },
+        {
+          "production": 22,
+          "dot": 0,
+          "lookaheads": [
+            "':'"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 14,
+        "IDENTIFIER_NAME": 15,
+        "TRUE": 16,
+        "FALSE": 17,
+        "NULL": 18,
+        "INFINITY": 19,
+        "NAN": 20,
+        "member": 33,
+        "member_name": 23,
+        "'}'": 34
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 14
+        },
+        "IDENTIFIER_NAME": {
+          "type": "shift",
+          "state": 15
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 16
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 17
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 18
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 19
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 20
+        },
+        "'}'": {
+          "type": "shift",
+          "state": 34
+        }
+      },
+      "gotos": {
+        "member": 33,
+        "member_name": 23
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 30,
+      "items": [
+        {
+          "production": 1,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 2,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 3,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 4,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 5,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 6,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 7,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 8,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 9,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 10,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 11,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 15,
+          "dot": 2,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 23,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 24,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 0,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 1,
+        "NUMBER": 2,
+        "TRUE": 3,
+        "FALSE": 4,
+        "NULL": 5,
+        "INFINITY": 6,
+        "NAN": 7,
+        "value": 35,
+        "object": 10,
+        "array": 11,
+        "'{'": 12,
+        "'['": 13
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 1
+        },
+        "NUMBER": {
+          "type": "shift",
+          "state": 2
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 3
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 4
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 5
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 6
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 7
+        },
+        "'{'": {
+          "type": "shift",
+          "state": 12
+        },
+        "'['": {
+          "type": "shift",
+          "state": 13
+        }
+      },
+      "gotos": {
+        "value": 35,
+        "object": 10,
+        "array": 11
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 31,
+      "items": [
+        {
+          "production": 1,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 2,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 3,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 4,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 5,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 6,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 7,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 8,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 9,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 10,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 11,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 12,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 23,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 24,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 0,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 25,
+          "dot": 3,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        },
+        {
+          "production": 27,
+          "dot": 2,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {
+        "STRING": 1,
+        "NUMBER": 2,
+        "TRUE": 3,
+        "FALSE": 4,
+        "NULL": 5,
+        "INFINITY": 6,
+        "NAN": 7,
+        "value": 36,
+        "object": 10,
+        "array": 11,
+        "'{'": 12,
+        "'['": 13,
+        "']'": 37
+      },
+      "actions": {
+        "STRING": {
+          "type": "shift",
+          "state": 1
+        },
+        "NUMBER": {
+          "type": "shift",
+          "state": 2
+        },
+        "TRUE": {
+          "type": "shift",
+          "state": 3
+        },
+        "FALSE": {
+          "type": "shift",
+          "state": 4
+        },
+        "NULL": {
+          "type": "shift",
+          "state": 5
+        },
+        "INFINITY": {
+          "type": "shift",
+          "state": 6
+        },
+        "NAN": {
+          "type": "shift",
+          "state": 7
+        },
+        "'{'": {
+          "type": "shift",
+          "state": 12
+        },
+        "'['": {
+          "type": "shift",
+          "state": 13
+        },
+        "']'": {
+          "type": "shift",
+          "state": 37
+        }
+      },
+      "gotos": {
+        "value": 36,
+        "object": 10,
+        "array": 11
+      },
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 32,
+      "items": [
+        {
+          "production": 24,
+          "dot": 3,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 24
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 24
+        },
+        "','": {
+          "type": "reduce",
+          "production": 24
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 24
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 33,
+      "items": [
+        {
+          "production": 14,
+          "dot": 3,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "'}'": {
+          "type": "reduce",
+          "production": 14
+        },
+        "','": {
+          "type": "reduce",
+          "production": 14
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 34,
+      "items": [
+        {
+          "production": 12,
+          "dot": 4,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 12
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 12
+        },
+        "','": {
+          "type": "reduce",
+          "production": 12
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 12
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 35,
+      "items": [
+        {
+          "production": 15,
+          "dot": 3,
+          "lookaheads": [
+            "'}'",
+            "','"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "'}'": {
+          "type": "reduce",
+          "production": 15
+        },
+        "','": {
+          "type": "reduce",
+          "production": 15
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 36,
+      "items": [
+        {
+          "production": 27,
+          "dot": 3,
+          "lookaheads": [
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "','": {
+          "type": "reduce",
+          "production": 27
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 27
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    },
+    {
+      "id": 37,
+      "items": [
+        {
+          "production": 25,
+          "dot": 4,
+          "lookaheads": [
+            "$eof",
+            "'}'",
+            "','",
+            "']'"
+          ]
+        }
+      ],
+      "transitions": {},
+      "actions": {
+        "$eof": {
+          "type": "reduce",
+          "production": 25
+        },
+        "'}'": {
+          "type": "reduce",
+          "production": 25
+        },
+        "','": {
+          "type": "reduce",
+          "production": 25
+        },
+        "']'": {
+          "type": "reduce",
+          "production": 25
+        }
+      },
+      "gotos": {},
+      "default_action": null,
+      "conflicts": []
+    }
+  ],
+  "conflict_summary": {
+    "sr": 0,
+    "resolved_sr": 0,
+    "rr": 0,
+    "expected_sr": 0,
+    "expectation_met": true
+  },
+  "entry_construction": "shared"
+}

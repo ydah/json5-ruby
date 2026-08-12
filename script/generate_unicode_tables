@@ -1,0 +1,72 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+output = File.expand_path("../lib/json5/unicode_tables.rb", __dir__)
+
+def ranges_for
+  points = (0..0xffff).select do |codepoint|
+    next false if codepoint.between?(0xd800, 0xdfff)
+    character = [codepoint].pack("U")
+    yield character
+  end
+  points.slice_when { |left, right| right != left + 1 }.flat_map { |range| [range.first, range.last] }
+end
+
+letter = ->(character) { character.match?(/\p{L}/) }
+letter_number = ->(character) { character.match?(/\p{Nl}/) }
+combining_mark = ->(character) { character.match?(/\p{Mn}|\p{Mc}/) }
+decimal_digit = ->(character) { character.match?(/\p{Nd}/) }
+connector = ->(character) { character.match?(/\p{Pc}/) }
+space_separator = ->(character) { character.match?(/\p{Zs}/) }
+
+identifier_start = ranges_for { |character| letter.call(character) || letter_number.call(character) }
+identifier_part = ranges_for do |character|
+  letter.call(character) || letter_number.call(character) || combining_mark.call(character) ||
+    decimal_digit.call(character) || connector.call(character)
+end
+identifier_part.concat([0x200c, 0x200c, 0x200d, 0x200d]).sort!
+space_ranges = ranges_for { |character| space_separator.call(character) }
+
+File.write(output, <<~RUBY)
+  # frozen_string_literal: true
+
+  module JSON5
+    module UnicodeTables
+      # Generated from the Ruby Unicode database at generation time.
+      IDENTIFIER_START_RANGES = #{identifier_start.inspect}.freeze
+      IDENTIFIER_PART_RANGES = #{identifier_part.inspect}.freeze
+      SPACE_SEPARATOR_RANGES = #{space_ranges.inspect}.freeze
+
+      module_function
+
+      def identifier_start?(codepoint)
+        codepoint == 0x24 || codepoint == 0x5f || in_ranges?(IDENTIFIER_START_RANGES, codepoint)
+      end
+
+      def identifier_part?(codepoint)
+        identifier_start?(codepoint) || in_ranges?(IDENTIFIER_PART_RANGES, codepoint) || codepoint == 0x200c || codepoint == 0x200d
+      end
+
+      def space_separator?(codepoint)
+        in_ranges?(SPACE_SEPARATOR_RANGES, codepoint)
+      end
+
+      def in_ranges?(ranges, codepoint)
+        low = 0
+        high = ranges.length / 2
+        while low < high
+          middle = (low + high) / 2
+          start_codepoint = ranges[middle * 2]
+          finish_codepoint = ranges[middle * 2 + 1]
+          return true if codepoint <= finish_codepoint && codepoint >= start_codepoint
+          if codepoint < start_codepoint
+            high = middle
+          else
+            low = middle + 1
+          end
+        end
+        false
+      end
+    end
+  end
+RUBY

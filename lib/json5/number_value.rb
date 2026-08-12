@@ -20,6 +20,7 @@ module JSON5
         sign = raw.start_with?("-") ? -1 : 1
         sign * Integer(raw.delete_prefix("+").delete_prefix("-"), 16)
       when :integer
+        return -0.0 if raw == "-0"
         Integer(raw, 10)
       else
         Float(raw)

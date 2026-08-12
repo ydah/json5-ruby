@@ -1,0 +1,196 @@
+{
+  "ibex_manifest": "generation",
+  "schema_version": 1,
+  "input": {
+    "root": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+    "sha256": "86dec7292aef6e0e37c55bee961971cbab852e159ee3775f3855171d5493707a",
+    "files": [
+      {
+        "path": "/Users/yudai.takada/ydah/json5/grammar/json5.y",
+        "sha256": "f842c5f134ce95cef84df0044d4bd2a1750a406bdbce210df6d4f44bebc31bbb",
+        "bytesize": 1817
+      }
+    ]
+  },
+  "options": {
+    "algorithm": "lalr",
+    "automaton_ir": {
+      "algorithm": "lalr1",
+      "construction_authority": "grammar_contract",
+      "entry_construction": "shared",
+      "schema_version": 1
+    },
+    "counterexample_max_configurations": 50000,
+    "counterexample_max_tokens": 32,
+    "cst_trivia": "leading",
+    "effective_configuration": [
+      {
+        "key": "actions.omit_calls",
+        "value": null,
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "build.debug",
+        "value": false,
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "build.executable",
+        "value": null,
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "build.frozen_strings",
+        "value": true,
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "cli"
+        },
+        "explicit": true,
+        "canonical": true
+      },
+      {
+        "key": "cst.trivia",
+        "value": "leading",
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "grammar.mode",
+        "value": "default",
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "parser.algorithm",
+        "value": "lalr",
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "cli"
+        },
+        "explicit": true,
+        "canonical": true
+      },
+      {
+        "key": "parser.entries",
+        "value": "shared",
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "parser.superclass",
+        "value": null,
+        "owner": "grammar-contract",
+        "policy": "fixed",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "runtime.embedded",
+        "value": true,
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "cli"
+        },
+        "explicit": true,
+        "canonical": true
+      },
+      {
+        "key": "source.line_mapping",
+        "value": "actions",
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      },
+      {
+        "key": "table.representation",
+        "value": "compact",
+        "owner": "project-build",
+        "policy": "build",
+        "origin": {
+          "kind": "builtin"
+        },
+        "explicit": false,
+        "canonical": true
+      }
+    ],
+    "embedded": true,
+    "emit": "ruby",
+    "frozen": true,
+    "grammar_ir": {
+      "digest": "sha256:68b776825172f023ce8c7567e73e640d87f87a0788f30edccb71f8eb5b09113e",
+      "parser_contract": {
+        "algorithm": {
+          "explicit": false,
+          "loc": null,
+          "value": null
+        },
+        "cst_trivia": {
+          "explicit": false,
+          "loc": null,
+          "value": null
+        },
+        "entries": {
+          "explicit": false,
+          "loc": null,
+          "value": null
+        }
+      },
+      "schema_version": 1
+    },
+    "line_convert": true,
+    "mode": "default",
+    "table": "compact"
+  },
+  "artifacts": [
+    {
+      "kind": "parser",
+      "path": "/Users/yudai.takada/ydah/json5/lib/json5/generated_parser.rb",
+      "sha256": "c357618c6e148a6a39db136771d5048fd616552e1d7352c5d82bc5ea6eafbfb4",
+      "bytesize": 393823
+    }
+  ]
+}

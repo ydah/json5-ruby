@@ -1,0 +1,67 @@
+class JSON5::GeneratedParser
+token STRING NUMBER IDENTIFIER_NAME TRUE FALSE NULL INFINITY NAN
+start json5_text
+expect 0
+rule
+  json5_text
+    : value { result = val[0] }
+
+  value
+    : object { result = val[0] }
+    | array { result = val[0] }
+    | STRING { result = @builder.string(val[0]) }
+    | NUMBER { result = @builder.number(val[0]) }
+    | TRUE { result = true }
+    | FALSE { result = false }
+    | NULL { result = nil }
+    | INFINITY { result = @builder.number(val[0]) }
+    | NAN { result = @builder.number(val[0]) }
+
+  object
+    : '{' '}' { result = @builder.object([]) }
+    | '{' members '}' { result = @builder.object(val[1]) }
+    | '{' members ',' '}' { result = @builder.object(val[1]) }
+
+  members
+    : member { result = [val[0]] }
+    | members ',' member { result = val[0] << val[2] }
+
+  member
+    : member_name ':' value { result = [val[0], val[2]] }
+
+  member_name
+    : STRING { result = @builder.member_name(val[0]) }
+    | IDENTIFIER_NAME { result = @builder.member_name(val[0]) }
+    | TRUE { result = @builder.member_name(val[0]) }
+    | FALSE { result = @builder.member_name(val[0]) }
+    | NULL { result = @builder.member_name(val[0]) }
+    | INFINITY { result = @builder.member_name(val[0]) }
+    | NAN { result = @builder.member_name(val[0]) }
+
+  array
+    : '[' ']' { result = @builder.array([]) }
+    | '[' elements ']' { result = @builder.array(val[1]) }
+    | '[' elements ',' ']' { result = @builder.array(val[1]) }
+
+  elements
+    : value { result = [val[0]] }
+    | elements ',' value { result = val[0] << val[2] }
+end
+---- inner
+def initialize(lexer, builder)
+  @lexer = lexer
+  @builder = builder
+  super()
+end
+
+def parse_tokens
+  do_parse
+end
+
+def next_token
+  token = @lexer.next_token
+  return false if token.kind == :EOF
+
+  [token.kind, token.value]
+end
+---- footer

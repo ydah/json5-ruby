@@ -1,0 +1,23 @@
+{
+  "ibex_report": "verify",
+  "schema_version": 1,
+  "algorithm": "lalr1",
+  "strict": true,
+  "checks": [
+    "V1",
+    "V3",
+    "V4",
+    "V6",
+    "V7",
+    "V8",
+    "V2",
+    "V5",
+    "V9"
+  ],
+  "bounds": {
+    "max_states": 100000,
+    "max_items": 1000000
+  },
+  "result": "valid",
+  "violations": []
+}

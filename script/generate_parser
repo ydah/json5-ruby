@@ -1,0 +1,25 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+root = File.expand_path("..", __dir__)
+grammar = File.join(root, "grammar/json5.y")
+parser = File.join(root, "lib/json5/generated_parser.rb")
+manifest = File.join(root, "lib/json5/generated_parser.ibex.json")
+automaton = File.join(root, "docs/generated/json5.automaton.json")
+verification = File.join(root, "docs/generated/json5.verify.json")
+metrics = File.join(root, "docs/generated/json5.metrics.json")
+FileUtils.mkdir_p(File.dirname(automaton))
+
+ibex = ["bundle", "exec", "ibex"]
+run = ->(*args, out: $stdout) do
+  command = ibex + args
+  abort "command failed: #{command.join(' ')}" unless system(*command, out: out)
+end
+
+run.call("--warnings=all,error", "--algorithm=lalr", "-C", grammar)
+File.open(automaton, "w") { |file| run.call("--warnings=all,error", "--algorithm=lalr", "--emit=automaton-ir", grammar, out: file) }
+File.open(verification, "w") { |file| run.call("verify", "--strict", "--format=json", automaton, out: file) }
+File.open(metrics, "w") { |file| run.call("metrics", "--algorithm=lalr", "--format=json", grammar, out: file) }
+run.call("--warnings=all,error", "--algorithm=lalr", "-E", "-F", "--manifest=#{manifest}", "-o", parser, grammar)

@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+root = File.expand_path("..", __dir__)
+command = [
+  "bundle", "exec", "ibex",
+  "--warnings=all,error",
+  "--algorithm=lalr",
+  "-E", "-F",
+  "--manifest=#{File.join(root, "lib/json5/generated_parser.ibex.json")}",
+  "--check",
+  "-o", File.join(root, "lib/json5/generated_parser.rb"),
+  File.join(root, "grammar/json5.y")
+]
+abort "generated parser is stale" unless system(*command)

@@ -1,0 +1,39 @@
+{
+  "ibex_report": "metrics",
+  "schema_version": 1,
+  "algorithm": "lalr1",
+  "grammar_digest": "sha256:68b776825172f023ce8c7567e73e640d87f87a0788f30edccb71f8eb5b09113e",
+  "symbols": {
+    "terminals": 16,
+    "nonterminals": 8
+  },
+  "grammar": {
+    "rules": 8,
+    "alternatives": 28,
+    "average_alternatives_per_rule": 3.5,
+    "maximum_branching": 9,
+    "epsilon_productions": 0,
+    "recursive_nonterminals": [
+      "array",
+      "elements",
+      "member",
+      "members",
+      "object",
+      "value"
+    ],
+    "recursion_component_depth": 3,
+    "warnings": 0
+  },
+  "automaton": {
+    "states": 38,
+    "transitions": 78,
+    "action_cells": 138,
+    "goto_cells": 19,
+    "default_reductions": 0,
+    "conflicts": {
+      "shift_reduce": 0,
+      "precedence_resolved_shift_reduce": 0,
+      "reduce_reduce": 0
+    }
+  }
+}
