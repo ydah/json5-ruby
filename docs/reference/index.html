@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | json5-ruby</title>
+  <meta name="description" content="Strict JSON5 1.0.0 parser in Pure Ruby with generated grammar, diagnostics, limits, and lossless Document mode.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">json5-ruby</a>
+    <a href="https://github.com/ydah/json5-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#usage">Usage</a>
+<a href="#limits-and-diagnostics">Limits and diagnostics</a>
+<a href="#compatibility">Compatibility</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/json5-ruby#readme">json5-ruby README on main</a>. Check the <a href="https://rubygems.org/gems/json5-ruby">published version</a> for release availability.</p>
+<h2 id="usage">Usage</h2>
+<pre><code class="language-ruby">require &quot;json5&quot;
+
+JSON5.parse(&lt;&lt;~JSON5)
+  {
+    unquoted: 'value',
+    hex: 0x2a,
+    values: [true, null,],
+  }
+JSON5
+# {&quot;unquoted&quot;=&gt;&quot;value&quot;, &quot;hex&quot;=&gt;42, &quot;values&quot;=&gt;[true, nil]}
+</code></pre>
+<p>The parser accepts comments, single-quoted strings, trailing commas,
+IdentifierName keys, hexadecimal numbers, <code>Infinity</code>, and <code>NaN</code>. Input must be
+a valid UTF-8 or US-ASCII Ruby <code>String</code>; other encodings are not implicitly
+transcoded.</p>
+<p><code>JSON5.parse</code> returns Ruby values by default. Use <code>number_mode: :float</code> or
+<code>:lexeme</code>, <code>string_mode: :code_units</code> for exact UTF-16 code units, and
+<code>duplicate_keys: :first</code>, <code>:error</code>, or <code>:preserve</code> when the default last-value
+policy is not appropriate. Lone surrogates in values require code-unit mode or
+<code>parse_document</code>; <code>duplicate_keys: :preserve</code> also retains lone-surrogate
+member names as <code>JSON5::ECMAString</code> keys because Ruby UTF-8 strings cannot
+represent them losslessly.</p>
+<p>Set <code>warn_duplicate_keys: true</code> to emit <code>duplicate_key</code> diagnostics for
+duplicates discarded by the <code>:last</code> or <code>:first</code> policies.</p>
+<pre><code class="language-ruby">document = JSON5.parse_document(&quot;{ /* keep me */ answer: 0x2a, }&quot;)
+document.root.raw
+# &quot;{ /* keep me */ answer: 0x2a, }&quot;
+</code></pre>
+<p><code>Document</code> nodes retain byte spans, raw lexemes, decoded code units, and
+leading/trailing trivia. Member nodes expose trivia before <code>:</code> and around the
+comma/closing separator; array nodes expose the corresponding element
+separator trivia. The source is copied and frozen by default.</p>
+<h2 id="limits-and-diagnostics">Limits and diagnostics</h2>
+<p><code>JSON5::Limits.default</code> protects input size, nesting depth, string and number
+length, comment length, and container entries. Pass <code>limits: JSON5::Limits.unbounded</code> only for trusted input. Diagnostics can be collected in
+an array or sent to a callable; by default warnings are sent to <code>Warning.warn</code>.
+Unescaped U+2028 and U+2029 in strings produce diagnostics.</p>
+<p>The defaults are 64 MiB input, 512 nesting levels, 16 Mi UTF-16 string code
+units, 1 MiB number tokens, 16 MiB comments, and 10,000,000 entries per
+container. Construct <code>JSON5::Limits</code> with individual keyword overrides when an
+application needs a different boundary; a <code>nil</code> field disables that one limit.</p>
+<pre><code class="language-ruby">warnings = []
+JSON5.parse(&quot;'line\u2028separator'&quot;, diagnostics: warnings)
+warnings.first.code
+# &quot;unescaped_line_separator_in_string&quot;
+</code></pre>
+<h2 id="compatibility">Compatibility</h2>
+<p>The public API is <code>JSON5</code>; <code>Json5</code> remains an alias for the initial gem
+scaffold. The supported Ruby version is 3.2 or newer. This project does not
+execute input as Ruby code and never converts member names to symbols.</p>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/json5-ruby">RubyGems</a>
+  <a href="https://github.com/ydah/json5-ruby#readme">README</a>
+  <a href="https://github.com/ydah/json5-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>

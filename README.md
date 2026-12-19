@@ -1,25 +1,17 @@
-<div align="center">
-
-# json5-ruby
+<h1 align="center">
+  <a href="https://ydah.github.io/json5-ruby/"><img src="docs/gem.svg" width="80" alt=""></a><br>
+  json5-ruby
+</h1>
 
 <p align="center">
   <a href="https://rubygems.org/gems/json5-ruby"><img src="https://img.shields.io/gem/v/json5-ruby?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
-  <a href="https://rubygems.org/gems/json5-ruby"><img src="https://img.shields.io/gem/dt/json5-ruby?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
   <a href="https://rubygems.org/gems/json5-ruby"><img src="https://img.shields.io/badge/Ruby-3.2%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.2.0"></a>
   <a href="https://github.com/ydah/json5-ruby/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/json5-ruby/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ydah/json5-ruby/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/json5-ruby/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
-  <a href="https://github.com/ydah/json5-ruby/issues"><img src="https://img.shields.io/github/issues/ydah/json5-ruby?style=flat-square&amp;label=issues" alt="Open issues"></a>
+  <a href="https://ydah.github.io/json5-ruby/">Website</a> · <a href="https://ydah.github.io/json5-ruby/reference/">Reference Guide</a> · <a href="#installation">Installation</a> · <a href="#usage">Usage</a>
 </p>
-
-<p align="center">
-  <a href="#installation">Installation</a> · <a href="#usage">Usage</a> · <a href="#development">Development</a> · <a href="#license">License</a>
-</p>
-
-</div>
 
 `json5-ruby` is a Pure Ruby JSON5 1.0.0 parser. Its syntactic parser is
 generated from `grammar/json5.y` with Ibex 0.3.0; Ibex and ibex-runtime are
