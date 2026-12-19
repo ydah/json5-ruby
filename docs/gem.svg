@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
-  <title>json5-ruby</title>
-  <path fill="#5821a6" d="M22 4h36l19 23-6 33-31 18L9 60 3 27Z"/>
-  <path fill="#5b3bd8" d="M3 27 22 4h36l19 23-37-12Z"/>
-  <path fill="#54187b" d="M9 60 3 27l15 28 22 23Z"/>
-  <path fill="#5b29d1" d="m71 60 6-33-15 28-22 23Z"/>
-  <path d="M27 22h17l10 10v25H27z M44 22v11h10M34 40h13M34 48h9" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" stroke-linecap="round" stroke-linejoin="round">
+  <title>json5-ruby — A hand-drawn five inside braces</title>
+  <path stroke="#168F9D" stroke-width="7" fill="none" d="M27 11Q16 10 16 26V37Q16 49 6 50 16 51 16 63V74Q16 90 27 89M73 11Q84 10 84 26V37Q84 49 94 50 84 51 84 63V74Q84 90 73 89"/>
+  <path stroke="#F25B52" stroke-width="10" fill="none" d="M64 27H38L35 48C74 32 74 88 34 70"/>
 </svg>
