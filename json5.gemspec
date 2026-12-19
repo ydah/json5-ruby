@@ -30,5 +30,5 @@ Gem::Specification.new do |spec|
     tool/unicode/checksums.txt
   ]
   spec.require_paths = ["lib"]
-  spec.add_development_dependency "ibex", "= 0.3.0"
+  spec.add_development_dependency "ibex", "= 0.4.0"
 end

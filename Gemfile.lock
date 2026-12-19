@@ -7,9 +7,9 @@ GEM
   remote: https://rubygems.org/
   specs:
     diff-lcs (1.6.2)
-    ibex (0.3.0)
-      ibex-runtime (~> 0.3.0)
-    ibex-runtime (0.3.0)
+    ibex (0.4.0)
+      ibex-runtime (~> 0.4.0)
+    ibex-runtime (0.4.0)
     rake (13.4.2)
     rspec (3.13.2)
       rspec-core (~> 3.13.0)
@@ -30,7 +30,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
-  ibex (= 0.3.0)
+  ibex (= 0.4.0)
   json5-ruby!
   rake (~> 13.0)
   rspec (~> 3.0)
@@ -38,8 +38,8 @@ DEPENDENCIES
 CHECKSUMS
   bundler (4.0.13) sha256=19f08be7f27022cf0b89f27da0b044ae075e8270a9ef44ad248a932614e1ca3b
   diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
-  ibex (0.3.0) sha256=5058a9706d0c78cd284c0f86ee7a58a98143fd1c3a0a50134dcd56ba0aed91bb
-  ibex-runtime (0.3.0) sha256=7503d170b20d33fea6bf1e18b276a8cb2ab1b6b73c6f62e15adca181ac2e21e5
+  ibex (0.4.0) sha256=a99880ab3a53c766ce4d24c10e6c5b5486977c0a590cbc0707d3d3765e2f1c88
+  ibex-runtime (0.4.0) sha256=b801d0f8ea1e983ea90d3f0786f6c25facb435c5651c59b8e98c5fc497448ca3
   json5-ruby (0.1.0)
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587
