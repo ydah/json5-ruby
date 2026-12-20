@@ -287,7 +287,7 @@ RSpec.describe "benchmark runner trust boundary" do
     end
   end
 
-  it "requires the stable OS sandbox before loading candidate code" do
+  it "rejects the stable profile on an unsupported OS before loading candidate code" do
     Dir.mktmpdir("json5-benchmark-run-sandbox") do |directory|
       library = File.join(directory, "lib")
       fixture = File.join(directory, "fixture.json5")
@@ -309,7 +309,9 @@ RSpec.describe "benchmark runner trust boundary" do
       _stdout, stderr, status = Open3.capture3(
         { "JSON5_BENCHMARK_PROFILE" => "stable-ephemeral-self-hosted" },
         RbConfig.ruby,
-        File.expand_path("../benchmark/run.rb", __dir__),
+        "-rrbconfig",
+        "-e", 'RbConfig::CONFIG["host_os"] = "unsupported"; load ARGV.shift',
+        "--", File.expand_path("../benchmark/run.rb", __dir__),
         "--library-path=#{library}",
         "--fixture=#{fixture}",
         "--source-revision=#{revision.strip}",
@@ -318,7 +320,7 @@ RSpec.describe "benchmark runner trust boundary" do
       )
 
       expect(status).not_to be_success
-      expect(stderr).to include("stable benchmark sandbox requires")
+      expect(stderr).to include("stable benchmark sandbox requires Linux")
       expect(File.exist?(marker)).to be(false)
     end
   end
