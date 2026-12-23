@@ -7,4 +7,4 @@ gemspec
 
 gem "rake", "~> 13.0"
 gem "rspec", "~> 3.0"
-gem "ibex", "= 0.3.0", require: false
+gem "ibex", "0.4.0", require: false
